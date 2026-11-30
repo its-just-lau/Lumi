@@ -267,12 +267,27 @@ ruff format --check .
 
 ### Pruebas de integración con PostgreSQL
 
-Usan `TEST_DATABASE_URL` y **borran todo el esquema** al empezar. Nunca apuntes esa variable a la base de desarrollo o producción.
+`TEST_DATABASE_URL` **no es un archivo ni una variable del `.env`**: es una variable de entorno que se define en la terminal solo para esa ejecución. Si no existe, las 5 pruebas de integración se omiten. Usan una base dedicada y **borran todo su esquema** al empezar; nunca apuntes esa variable a la base de desarrollo o producción.
+
+Con el PostgreSQL de Docker (el `lumi_test` se crea solo en el primer arranque):
+
+```powershell
+$env:TEST_DATABASE_URL = "postgresql+psycopg://lumi:lumi@localhost:5433/lumi_test"
+pytest tests/integration
+```
+
+Con un PostgreSQL instalado en Windows:
 
 ```powershell
 & "C:\Program Files\PostgreSQL\17\bin\createdb.exe" -U postgres lumi_test
 $env:TEST_DATABASE_URL = "postgresql+psycopg://postgres:TU_CLAVE@localhost:5432/lumi_test"
 pytest tests/integration
+```
+
+Dentro del contenedor del API:
+
+```powershell
+docker compose exec -e TEST_DATABASE_URL="postgresql+psycopg://lumi:lumi@db:5432/lumi_test" api python -m pytest
 ```
 
 El workflow `.github/workflows/backend-ci.yml` levanta un contenedor `postgres:17`, define `TEST_DATABASE_URL` y ejecuta toda la suite con Python 3.12.
@@ -363,28 +378,29 @@ En Render, estas variables se configuran en el panel del servicio, nunca en el r
 
 ## Despliegue en Render
 
-**Opción rápida (blueprint):** en Render, `New > Blueprint`, conectar el repositorio y aplicar el `render.yaml` de la raíz. Crea el servicio `lumi-api` desde `develop`, con el build, el arranque, el health check y el auto deploy ya configurados. Solo hay que completar `DATABASE_URL` con la cadena de Neon.
+**Opción rápida (blueprint):** en Render, `New > Blueprint`, conectar el repositorio, elegir la rama `develop` y aplicar el `render.yaml` de la raíz. Crea el servicio `lumi-api` en el plan **Free**, desde `develop`, con el build, el arranque, el health check y el auto deploy ya configurados. Solo hay que completar `DATABASE_URL` con la cadena de Neon.
 
 **Opción manual:**
 
 1. Crear un **Web Service** conectado al repositorio de GitHub.
 2. **Root Directory:** `backend` (el repositorio también contiene la app Android).
 3. Runtime: **Python 3.12** (`PYTHON_VERSION=3.12.10` en las variables de entorno).
-4. Build command:
+4. **Compute plan:** elegir **Free**. Si se elige un plan de pago, Render pide tarjeta.
+5. Build command:
 
    ```text
    pip install -r requirements.txt && alembic upgrade head
    ```
 
-5. Start command:
+6. Start command:
 
    ```text
    uvicorn app.main:app --host 0.0.0.0 --port $PORT
    ```
 
-6. Health check path: `/api/v1/health`.
-7. Variables del panel: `APP_ENV=production`, `APP_BASE_URL=https://<servicio>.onrender.com`, `CORS_ORIGINS=https://<servicio>.onrender.com`, `DATABASE_URL` de Neon, `PYTHON_VERSION=3.12.10` y, en su fase, las claves restantes.
-8. Auto deploy: **desde `develop` mientras el proyecto está en desarrollo**. El plan original decía `main`, pero la regla de Git acordada mantiene `main` intacta hasta la entrega final; en la Fase 8 se cambia a `main`.
+7. Health check path: `/api/v1/health`.
+8. Variables del panel: `APP_ENV=production`, `APP_BASE_URL=https://<servicio>.onrender.com`, `CORS_ORIGINS=https://<servicio>.onrender.com`, `DATABASE_URL` de Neon, `PYTHON_VERSION=3.12.10` y, en su fase, las claves restantes.
+9. Auto deploy: **desde `develop` mientras el proyecto está en desarrollo**. El plan original decía `main`, pero la regla de Git acordada mantiene `main` intacta hasta la entrega final; en la Fase 8 se cambia a `main`.
 
 ### Calentar el servicio
 
