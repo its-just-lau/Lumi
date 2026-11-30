@@ -11,6 +11,7 @@ services:
   - type: web
     name: lumi-api
     runtime: python
+    plan: free
     branch: develop
     rootDir: backend
     buildCommand: pip install -r requirements.txt && alembic upgrade head
