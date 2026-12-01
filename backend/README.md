@@ -380,6 +380,10 @@ En Render, estas variables se configuran en el panel del servicio, nunca en el r
 
 **Opción rápida (blueprint):** en Render, `New > Blueprint`, conectar el repositorio, elegir la rama `develop` y aplicar el `render.yaml` de la raíz. Crea el servicio `lumi-api` en el plan **Free**, desde `develop`, con el build, el arranque, el health check y el auto deploy ya configurados. Solo hay que completar `DATABASE_URL` con la cadena de Neon.
 
+**Servicio desplegado (2026-12-01):** `https://lumi-api-e9hw.onrender.com` — `/docs` y `/api/v1/health` públicos, con `database: ok`.
+
+`DATABASE_URL` se declara con `sync: false` en el blueprint: Render la pide en el panel y no la crea sola. Si falta, el build falla al ejecutar `alembic upgrade head`.
+
 **Opción manual:**
 
 1. Crear un **Web Service** conectado al repositorio de GitHub.
@@ -423,6 +427,7 @@ El script reintenta `GET /api/v1/health`, muestra el tiempo de respuesta y el JS
 - **`/health` marca `database: down`:** prueba la conexión con `psql` o con `alembic current`; revisa que Neon no esté pausado.
 - **`/docs` no carga:** confirma que `uvicorn` se lanzó desde `backend/`, no desde la raíz.
 - **Swagger sin `/api/v1`:** las rutas se montan con el prefijo; si no aparece, revisa `app.include_router(..., prefix=API_PREFIX)` en `app/main.py`.
+- **El deploy de Render falla en menos de un minuto:** casi siempre falta `DATABASE_URL` en *Environment* o empieza con `postgresql://`; debe ser `postgresql+psycopg://` y terminar en `?sslmode=require`.
 
 ## Documentación relacionada
 

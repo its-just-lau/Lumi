@@ -5,7 +5,7 @@ Lumi es una aplicación Android para organizar el estudio: materias y semestres,
 ## Estado del repositorio
 
 - **App Android:** funcional y en desarrollo activo. No se modifica como parte del plan del backend.
-- **Backend:** en construcción. La Fase 2 deja PostgreSQL con SQLAlchemy y Alembic, la migración inicial, datos de demostración, `/health` con estado real de la base y el servicio preparado para Render; las fases 3 a 9 añaden autenticación, dominio, IA y despliegue final.
+- **Backend:** Fase 2 cerrada. PostgreSQL con SQLAlchemy y Alembic, migración inicial, datos de demostración, `/health` con estado real de la base y el servicio público en Render; las fases 3 a 9 añaden autenticación, dominio, IA y el despliegue final.
 - **Contrato:** `api/openapi.yaml` es la fuente de verdad. El backend debe cumplirlo y la app lo consume mediante Retrofit.
 
 ## Organización
@@ -96,7 +96,7 @@ uvicorn app.main:app --reload
 - Salud: `http://localhost:8000/api/v1/health`
 - Pruebas: `pytest` y `ruff check .` desde `backend/`
 - Base de datos: `alembic upgrade head`; datos demo: `python scripts/seed_demo.py`
-- URL pública: pendiente de crear el servicio en Render (Fase 2).
+- URL pública: `https://lumi-api-e9hw.onrender.com` (plan Free; `/docs` y `/api/v1/health`).
 
 Resumen del stack:
 
