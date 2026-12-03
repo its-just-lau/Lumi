@@ -15,6 +15,10 @@ MESSAGES: dict[str, dict[str, str]] = {
     "es": {
         "BAD_REQUEST": "La solicitud no es válida.",
         "UNAUTHORIZED": "Debes iniciar sesión para continuar.",
+        "INVALID_CREDENTIALS": "El correo o la contraseña son incorrectos.",
+        "EMAIL_ALREADY_EXISTS": "Este correo ya está registrado.",
+        "TOKEN_EXPIRED": "Tu sesión expiró. Inicia sesión de nuevo.",
+        "REFRESH_TOKEN_INVALID": "La sesión no es válida. Inicia sesión de nuevo.",
         "FORBIDDEN": "No tienes permiso para realizar esta acción.",
         "NOT_FOUND": "El recurso solicitado no existe.",
         "METHOD_NOT_ALLOWED": "El método HTTP no está permitido para esta ruta.",
@@ -33,6 +37,10 @@ MESSAGES: dict[str, dict[str, str]] = {
     "en": {
         "BAD_REQUEST": "The request is not valid.",
         "UNAUTHORIZED": "You must sign in to continue.",
+        "INVALID_CREDENTIALS": "The email or password is incorrect.",
+        "EMAIL_ALREADY_EXISTS": "This email is already registered.",
+        "TOKEN_EXPIRED": "Your session expired. Sign in again.",
+        "REFRESH_TOKEN_INVALID": "The session is not valid. Sign in again.",
         "FORBIDDEN": "You do not have permission to perform this action.",
         "NOT_FOUND": "The requested resource does not exist.",
         "METHOD_NOT_ALLOWED": "The HTTP method is not allowed for this route.",

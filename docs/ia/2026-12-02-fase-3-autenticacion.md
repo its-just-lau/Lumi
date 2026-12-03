@@ -1,0 +1,28 @@
+# Bitácora de uso de IA
+
+Registro exigido por la rúbrica y por la sección 10 del plan. Cada entrada documenta fecha, herramienta, instrucción, resultado, corrección manual, errores detectados y revisor. Esta carpeta es la excepción versionada de `.gitignore`.
+
+## 2026-12-02 · Fase 3: autenticación y perfil
+
+- **Herramienta:** OpenCode con el modelo DeepSeek V4.1 Flash Free (agente de código).
+- **Instrucción (resumen):** ejecutar la Fase 3 del plan (F3-01 a F3-11) más la comprobación del login con Google: contraseñas argon2id, registro, login, JWT de acceso, refresh tokens con rotación, logout, recuperación de contraseña, Google Sign-In, perfil con `ETag`/`If-Match`, preferencias y eliminación lógica de la cuenta, respetando `api/openapi.yaml` v1.4.0 y sin tocar la app Android.
+- **Resultado:** se añadieron `app/core/tokens.py` (JWT HS256 y refresh opacos), `app/core/schemas.py` (`CamelModel` y validación de zona horaria IANA), `app/core/etag.py`, `app/integrations/google.py`, y los módulos `auth` y `users` completos (esquemas, repositorios, servicios, controladores y dependencia `get_current_user`). Se registraron 13 rutas nuevas en `app/main.py`, se añadieron los códigos `INVALID_CREDENTIALS`, `EMAIL_ALREADY_EXISTS`, `TOKEN_EXPIRED` y `REFRESH_TOKEN_INVALID` a `app/core/i18n.py` (es/en), se amplió `app/core/config.py` y se protegió el arranque en producción cuando falta `JWT_SECRET`. Se escribieron pruebas unitarias de tokens, ETag, Google y esquemas, y pruebas de integración de todo el flujo contra PostgreSQL 17. Al cierre: 58 pruebas unitarias y 17 de integración en verde, `ruff check` y `ruff format --check` limpios, y `diff_openapi.py` con 14 de 72 operaciones implementadas y 0 `operationId` distintos.
+- **Corrección manual:** el usuario rotó la contraseña de Neon y la guardó en `backend/.env`; el agente generó un `JWT_SECRET` aleatorio de 64 caracteres en ese mismo archivo (ignorado por Git) y no lo mostró en el chat. El usuario debe repetir ese valor, junto con `GOOGLE_WEB_CLIENT_ID`, en el panel de Render. El agente no ejecutó commits, push, merges ni Pull Requests.
+- **Errores detectados:**
+  1. **Validadores de Pydantic reutilizados como atributo de clase.** La primera versión de `RegisterRequest` y `LoginRequest` guardaba el validador en `_email = field_validator("email", mode="before")(_normalize_email)`. En Pydantic v2 un atributo con guion bajo se trata como privado y el validador no se aplicaba, además de compartir la misma instancia entre dos modelos. Se sustituyó por el tipo anotado `NormalizedEmail = Annotated[EmailStr, BeforeValidator(_normalize_email)]`.
+  2. **Comparación de enum con `is`.** `login_with_google` usaba `user.auth_provider is AuthProvider.LOCAL`; funciona por casualidad con enums de Python, pero la comparación correcta es `==`. Se corrigió antes de ejecutar las pruebas.
+  3. **`UPDATE ... RETURNING` con entidad ORM.** La primera versión de `ProfileRepository.update` devolvía `session.scalar(update(...).returning(User))`, que exige una actualización habilitada para ORM y no refleja el estado de la sesión. Se cambió a `rowcount` + `session.refresh` para saber con certeza si la versión coincidió.
+  4. **Nombre de respaldo de Google sin normalizar.** Cuando el token no traía `name`, el respaldo usaba el correo sin pasar a minúsculas, así que `Ana@Example.com` producía `Ana` en lugar de `ana`. Lo detectó `test_sin_nombre_se_usa_el_correo` y se corrigió normalizando el correo antes de cortarlo.
+  5. **`Depends` en valores por defecto.** Los controladores nuevos usaban `session: Session = Depends(get_session)`, que `ruff` rechaza con `B008`. Se migró a alias `Annotated` (`SessionDep`, `CurrentUser`, `IfMatch`), que además deja las firmas más legibles.
+  6. **Prueba de la semilla dependiente del orden.** `tests/integration/test_seed.py` contaba filas de toda la tabla, así que falló en cuanto las pruebas de autenticación crearon usuarios en la misma base (`{'users': 13} != {'users': 1}`). Se reescribió para contar solo los datos de la cuenta demo con `JOIN` por correo.
+  7. **Pruebas de integración sin `TEST_DATABASE_URL`.** La primera ejecución completa falló porque el agente lanzó `pytest` sin la variable; las pruebas de integración se omitieron y el recuento no cuadró. Se repitió con la base `lumi_test` de Docker, nunca con Neon.
+- **Revisado por:** pendiente (Maik).
+- **Commit o PR relacionado:** pendiente de la parada de Git de la Fase 3.
+
+### Notas adicionales
+
+- **Decisiones de contrato:** el envío del correo de restablecimiento no está implementado en el plan base. El token de un solo uso (30 minutos) se escribe en el log de `lumi.auth` solo fuera de producción; en producción se registra que falta el servicio de correo. Queda documentado como provisional en `backend/README.md`.
+- **Google:** si el correo verificado ya existe, la cuenta se vincula (`auth_provider = google`) y **se conserva** la contraseña local, de modo que el usuario puede seguir entrando con ambas vías. Las cuentas nuevas reciben `time_zone = "UTC"` porque Google no entrega zona horaria; el cliente la actualiza con `PUT /users/me`.
+- **Reutilización de refresh tokens:** al detectar uno revocado se revocan todos los tokens activos de la cuenta. No existe columna de familia en el esquema, así que la familia se aproxima por usuario; se documenta la limitación.
+- **Códigos de error:** los cuatro añadidos no aparecen en la lista del contrato, pero esa lista es abierta y el cliente Android (`ErrorMessages.forCode`) ya los espera con esos nombres exactos.
+- **Sin migración nueva:** la Fase 3 usa las tablas `users`, `refresh_tokens`, `password_resets` y `user_preferences` de la migración inicial; `alembic check` no detecta cambios.

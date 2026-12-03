@@ -4,8 +4,14 @@
 # El servicio se crea desde `develop` para respetar la regla de Git de no tocar
 # `main` hasta la entrega final. En la Fase 8 se cambia la rama a `main`.
 #
-# La única variable obligatoria que hay que escribir en el panel es
-# `DATABASE_URL`, con la cadena directa de Neon y `sslmode=require`.
+# Variables que hay que escribir a mano en el panel (no se versionan):
+# - DATABASE_URL: cadena directa de Neon con `postgresql+psycopg://` y sslmode=require.
+# - JWT_SECRET: al menos 32 caracteres aleatorios (Fase 3). Sin ella el arranque
+#   en producción falla a propósito.
+# - GOOGLE_WEB_CLIENT_ID: ID de cliente Web de Google (Fase 3, opcional para el resto).
+#
+# La app Android no usa CORS, pero APP_BASE_URL y CORS_ORIGINS deben apuntar al
+# servicio público para clientes web y para los enlaces de recuperación.
 
 services:
   - type: web
@@ -23,5 +29,9 @@ services:
         value: "3.12.10"
       - key: APP_ENV
         value: production
+      - key: APP_BASE_URL
+        value: https://lumi-api-e9hw.onrender.com
+      - key: CORS_ORIGINS
+        value: https://lumi-api-e9hw.onrender.com
       - key: DATABASE_URL
         sync: false

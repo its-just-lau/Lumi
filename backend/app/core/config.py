@@ -28,6 +28,14 @@ class Settings(BaseSettings):
     cors_origins: Annotated[list[str], NoDecode] = ["http://localhost:8000"]
     database_url: str = ""
 
+    # Autenticación (Fase 3). `jwt_secret` nunca se versiona: en producción es
+    # obligatoria y el arranque falla si falta.
+    jwt_secret: str = ""
+    jwt_access_minutes: int = 15
+    jwt_refresh_days: int = 30
+    password_reset_minutes: int = 30
+    google_web_client_id: str = ""
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _parse_cors_origins(cls, value: object) -> object:

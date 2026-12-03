@@ -2,7 +2,7 @@
 
 API REST del proyecto Lumi. Implementa el contrato `api/openapi.yaml` (v1.4.0) bajo el prefijo `/api/v1`. Esta guía se actualiza en cada fase del plan (`PLAN_EJECUTOR_LUMI.md`).
 
-> **Estado actual: Fase 2.** El API ya tiene PostgreSQL con SQLAlchemy 2.0 y Alembic, una migración inicial reproducible, datos de demostración, `/health` con estado real de la base y un servicio preparado para Render. La autenticación llega en la Fase 3 y la IA en la Fase 6.
+> **Estado actual: Fase 3.** El API ya tiene PostgreSQL con SQLAlchemy 2.0 y Alembic, una migración inicial reproducible, datos de demostración, `/health` con estado real de la base, el servicio público en Render y la autenticación completa (registro, login, Google, refresh con rotación, recuperación de contraseña, perfil y preferencias). La IA llega en la Fase 6.
 >
 > **URL pública de desarrollo:** pendiente de crear el servicio en Render (F2-07). Cuando exista, se anota aquí y en `AGENTS.md`.
 
@@ -97,7 +97,7 @@ Levanta PostgreSQL 17 en `localhost:5433` (usuario y base `lumi`, contraseña `l
 
 ```powershell
 # Cargar la demo (idempotente)
-docker compose exec api python scripts/seed_demo.py --password "LumiDemo2026!"
+docker compose exec api python scripts/seed_demo.py --password "CAMBIAR_CLAVE_DEMO"
 
 # Pruebas de integración contra la base dedicada
 docker compose exec -e TEST_DATABASE_URL="postgresql+psycopg://lumi:lumi@db:5432/lumi_test" api python -m pytest
@@ -256,6 +256,8 @@ python scripts/seed_demo.py --password "MiClaveSegura"
 
 El script es idempotente y usa UUID estables. Crea el usuario `demo@lumi.app`, dos semestres, cuatro materias, ocho tareas con subtareas, cuatro artículos de tienda y nueve logros. Si el usuario no existe, genera una contraseña y la imprime **una sola vez**; no se guarda en el repositorio. También acepta `SEED_DEMO_PASSWORD` como variable de entorno.
 
+La contraseña del usuario demo compartido (Neon y Docker) se acuerda con el equipo y **no se versiona**: se pasa con `--password` o `SEED_DEMO_PASSWORD` al sembrar y se guarda en las notas privadas del equipo. En producción conviene rotarla antes de una demo pública, porque cualquiera que la conozca puede modificar los datos de demostración.
+
 ## Pruebas y calidad
 
 ```powershell
@@ -267,7 +269,7 @@ ruff format --check .
 
 ### Pruebas de integración con PostgreSQL
 
-`TEST_DATABASE_URL` **no es un archivo ni una variable del `.env`**: es una variable de entorno que se define en la terminal solo para esa ejecución. Si no existe, las 5 pruebas de integración se omiten. Usan una base dedicada y **borran todo su esquema** al empezar; nunca apuntes esa variable a la base de desarrollo o producción.
+`TEST_DATABASE_URL` **no es un archivo ni una variable del `.env`**: es una variable de entorno que se define en la terminal solo para esa ejecución. Si no existe, las pruebas de integración se omiten. Usan una base dedicada y **borran todo su esquema** al empezar; nunca apuntes esa variable a la base de desarrollo o producción.
 
 Con el PostgreSQL de Docker (el `lumi_test` se crea solo en el primer arranque):
 
@@ -299,7 +301,7 @@ python scripts/diff_openapi.py          # informa diferencias y sale con 0
 python scripts/diff_openapi.py --strict # sale con 1 si hay diferencias
 ```
 
-Compara rutas, métodos y `operationId`; los esquemas se comparan en las fases 4 y 8. Al cerrar la Fase 2 informa 72 operaciones en el contrato y 1 implementada (`GET /health`).
+Compara rutas, métodos y `operationId`; los esquemas se comparan en las fases 4 y 8. Al cerrar la Fase 3 informa 72 operaciones en el contrato y 14 implementadas (`/health`, auth y perfil).
 
 ## Estructura actual
 
@@ -321,8 +323,8 @@ backend/
 │   ├── seed_demo.py
 │   └── warmup.ps1
 ├── tests/
-│   ├── unit/                   # salud, errores, request id, idioma, seguridad, semilla
-│   └── integration/            # migraciones, semilla y health con PostgreSQL
+│   ├── unit/                   # salud, errores, idioma, tokens, ETag, Google y esquemas
+│   └── integration/            # migraciones, semilla, health y auth con PostgreSQL
 └── app/
     ├── __init__.py             # versión del API
     ├── models.py               # registro central de entidades para Alembic
@@ -331,19 +333,24 @@ backend/
     │   ├── config.py           # variables de entorno con pydantic-settings
     │   ├── database.py         # motor, sesiones, Base y chequeo de salud
     │   ├── errors.py           # ApiError y formato { code, message, details?, requestId }
+    │   ├── etag.py             # ETag e If-Match
     │   ├── i18n.py             # mensajes es/en y negociación de Accept-Language
     │   ├── logging.py          # logs con request_id
     │   ├── request_id.py       # middleware X-Request-Id
-    │   └── security.py         # argon2id
-    ├── shared/                 # paginación, ETag, fechas UTC (fases posteriores)
+    │   ├── schemas.py          # CamelModel y validación de zona horaria
+    │   ├── security.py         # argon2id
+    │   └── tokens.py           # JWT de acceso y refresh opacos
+    ├── integrations/
+    │   └── google.py           # verificación de ID tokens de Google
+    ├── shared/                 # paginación y fechas UTC (fases posteriores)
     └── modules/
         ├── academics/          # semestres y materias
         ├── achievements/       # catálogo de logros
-        ├── auth/               # usuarios, refresh tokens, resets
+        ├── auth/               # registro, login, tokens, resets y Google
         ├── store/              # catálogo de la tienda
         ├── system/             # controllers y schemas de /health
         ├── tasks/              # tareas y subtareas
-        └── users/              # preferencias
+        └── users/              # perfil y preferencias
 ```
 
 Los controladores llaman a servicios, los servicios a repositorios y los repositorios a entidades: **Controllers → Services → Repositories → Entities**. Las integraciones externas se llaman solo desde servicios.
@@ -357,6 +364,22 @@ Los controladores llaman a servicios, los servicios a repositorios y los reposit
 - **Swagger:** es *code-first*; la fuente de verdad sigue siendo `api/openapi.yaml`.
 - **Base de datos:** borrado lógico con `deleted_at`, `version` para `ETag`/`If-Match`, enums como `VARCHAR + CHECK` y UUID como clave primaria.
 
+## Autenticación (Fase 3)
+
+- **Contraseñas:** argon2id con `argon2-cffi`. La contraseña original nunca se guarda ni se registra.
+- **Registro:** `POST /auth/register` crea la cuenta y sus preferencias y responde `201` con `AuthResponse` (`accessToken`, `refreshToken`, `expiresIn`, `user`).
+- **Login:** `POST /auth/login` responde `401 INVALID_CREDENTIALS` con el mismo mensaje tanto si el correo no existe como si la contraseña es incorrecta.
+- **Access token:** JWT HS256 firmado con `JWT_SECRET`, emisor `lumi-api` y 15 minutos de vida (`JWT_ACCESS_MINUTES`).
+- **Refresh token:** opaco, de 30 días (`JWT_REFRESH_DAYS`), guardado solo como hash SHA-256 en `refresh_tokens`. Cada uso lo rota y enlaza el anterior con `replaced_by_id`. Si se reutiliza uno revocado, se revocan todos los tokens activos de la cuenta (la familia).
+- **Logout:** `POST /auth/logout` revoca el refresh token recibido. Es idempotente si el token existe; si es desconocido responde `401`.
+- **Usuario actual:** `GET /auth/me` y `GET /users/me` devuelven el esquema `User`; el segundo incluye la cabecera `ETag`.
+- **Perfil:** `PUT /users/me` exige `If-Match` y responde `409 VERSION_CONFLICT` si la versión cambió desde la lectura.
+- **Preferencias:** `PUT /users/me/preferences` no lleva `If-Match` (así lo define el contrato v1.4.0). Los campos omitidos conservan su valor actual.
+- **Eliminación:** `DELETE /users/me` responde `202`, marca `deleted_at` y revoca las sesiones. El periodo de gracia sigue pendiente de confirmar.
+- **Recuperación de contraseña:** `POST /auth/password/forgot` responde siempre `202` para no revelar si el correo existe. El envío de correo no está implementado: en desarrollo el token de un solo uso (30 minutos) se escribe en el log de `lumi.auth`; en producción solo se registra que falta el servicio de correo. `POST /auth/password/reset` consume el token y cierra todas las sesiones de la cuenta.
+- **Google:** `POST /auth/google` verifica firma, expiración, emisor, `email_verified` y audiencia con `google-auth`. Si el correo no existe se crea la cuenta con zona horaria `UTC` (Google no la entrega); si existe, se vincula y se conserva la contraseña local.
+- **Códigos de error añadidos:** `INVALID_CREDENTIALS`, `EMAIL_ALREADY_EXISTS`, `TOKEN_EXPIRED` y `REFRESH_TOKEN_INVALID`. El cliente Android ya los reconoce; el contrato los admite porque su lista de códigos es abierta.
+
 ## Variables de entorno
 
 El archivo real `backend/.env` está ignorado por Git. Se versiona `.env.example` con marcadores, sin secretos.
@@ -369,8 +392,10 @@ El archivo real `backend/.env` está ignorado por Git. Se versiona `.env.example
 | `DATABASE_URL` | 2 | PostgreSQL con `postgresql+psycopg://` y `sslmode=require` en producción. |
 | `MONGODB_URI`, `MONGODB_DB` | 6 | MongoDB Atlas para contenido generado. |
 | `RABBITMQ_URL`, `WORKER_ENABLED` | 6 | Cola de procesamiento de materiales. |
-| `JWT_SECRET`, `JWT_ACCESS_MINUTES`, `JWT_REFRESH_DAYS` | 3 | Autenticación. |
-| `GOOGLE_WEB_CLIENT_ID` | 3 | Verificación de ID tokens de Google. |
+| `JWT_SECRET` | 3 | Clave HS256 de al menos 32 caracteres. Obligatoria en producción. |
+| `JWT_ACCESS_MINUTES`, `JWT_REFRESH_DAYS` | 3 | Vigencia del access token (15 min) y del refresh (30 días). |
+| `PASSWORD_RESET_MINUTES` | 3 | Vigencia del token de restablecimiento (30 min). |
+| `GOOGLE_WEB_CLIENT_ID` | 3 | Audiencia esperada en los ID tokens de Google. |
 | `GEMINI_API_KEY`, `GEMINI_MODEL`, `AI_DAILY_LIMIT_PER_USER` | 6 | Generación con IA. |
 | `REMINDER_CRON_TOKEN`, `FCM_SERVICE_ACCOUNT_JSON_PATH` | 7 | Recordatorios opcionales. |
 
@@ -383,6 +408,14 @@ En Render, estas variables se configuran en el panel del servicio, nunca en el r
 **Servicio desplegado (2026-12-01):** `https://lumi-api-e9hw.onrender.com` — `/docs` y `/api/v1/health` públicos, con `database: ok`.
 
 `DATABASE_URL` se declara con `sync: false` en el blueprint: Render la pide en el panel y no la crea sola. Si falta, el build falla al ejecutar `alembic upgrade head`.
+
+`JWT_SECRET` y `GOOGLE_WEB_CLIENT_ID` se añaden a mano en el panel desde la Fase 3. El arranque en producción **falla a propósito** si `JWT_SECRET` no existe o tiene menos de 32 caracteres: sin firma no hay tokens y es preferible que Render mantenga el despliegue anterior vivo antes que servir un API insegura.
+
+Para generar la clave sin escribirla en el repositorio:
+
+```powershell
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
 
 **Opción manual:**
 
@@ -403,7 +436,7 @@ En Render, estas variables se configuran en el panel del servicio, nunca en el r
    ```
 
 7. Health check path: `/api/v1/health`.
-8. Variables del panel: `APP_ENV=production`, `APP_BASE_URL=https://<servicio>.onrender.com`, `CORS_ORIGINS=https://<servicio>.onrender.com`, `DATABASE_URL` de Neon, `PYTHON_VERSION=3.12.10` y, en su fase, las claves restantes.
+8. Variables del panel: `APP_ENV=production`, `APP_BASE_URL=https://<servicio>.onrender.com`, `CORS_ORIGINS=https://<servicio>.onrender.com`, `DATABASE_URL` de Neon, `PYTHON_VERSION=3.12.10`, `JWT_SECRET` (mínimo 32 caracteres aleatorios) y `GOOGLE_WEB_CLIENT_ID`, y en su fase las claves restantes.
 9. Auto deploy: **desde `develop` mientras el proyecto está en desarrollo**. El plan original decía `main`, pero la regla de Git acordada mantiene `main` intacta hasta la entrega final; en la Fase 8 se cambia a `main`.
 
 ### Calentar el servicio
