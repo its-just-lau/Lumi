@@ -96,8 +96,12 @@ def test_completar_y_reabrir_son_idempotentes(
     assert completed.status_code == 200, completed.text
     assert completed.json()["task"]["status"] == "completed"
     assert completed.json()["task"]["completedAt"] == "2026-12-03T02:00:00Z"
-    # En la Fase 4 todavía no se calculan recompensas.
-    assert completed.json()["rewardResult"] is None
+    assert completed.json()["task"]["rewardedAt"] is not None
+    reward = completed.json()["rewardResult"]
+    assert reward["status"] == "confirmed"
+    assert reward["xpAwarded"] == 20
+    assert reward["gemsAwarded"] == 10
+    assert reward["wallet"] == {"xp": 20, "gems": 10}
 
     replay = _complete(client, headers, task_id, key)
     assert replay.status_code == 200
@@ -122,6 +126,14 @@ def test_completar_y_reabrir_son_idempotentes(
     assert reopened.status_code == 200, reopened.text
     assert reopened.json()["task"]["status"] == "pending"
     assert reopened.json()["task"]["completedAt"] is None
+    assert reopened.json()["task"]["rewardedAt"] is not None
+
+    # Volver a completar no duplica el premio.
+    second = _complete(client, headers, task_id, str(uuid.uuid4()))
+    assert second.status_code == 200
+    assert second.json()["rewardResult"]["status"] == "not_granted"
+    assert second.json()["rewardResult"]["reason"] == "ALREADY_REWARDED"
+    assert second.json()["rewardResult"]["wallet"] == {"xp": 20, "gems": 10}
 
 
 def test_completar_una_tarea_eliminada_responde_gone(

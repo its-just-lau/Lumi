@@ -5,7 +5,7 @@ Lumi es una aplicación Android para organizar el estudio: materias y semestres,
 ## Estado del repositorio
 
 - **App Android:** funcional y en desarrollo activo. No se modifica como parte del plan del backend.
-- **Backend:** Fase 4 implementada, en revisión. Sobre la Fase 3 (autenticación completa y despliegue en Render) agrega el núcleo académico: semestres, materias, tareas con subtareas y sesiones de estudio, con `ETag`/`If-Match`, paginación por cursor, idempotencia y sincronización incremental. Las 33 operaciones restantes (materiales con IA, progreso, tienda y notificaciones) llegan en las fases 5 a 8.
+- **Backend:** Fase 5 implementada, pendiente de PR. Sobre la Fase 4 (núcleo académico con semestres, materias, tareas, subtareas, sesiones de estudio, `ETag`/`If-Match`, paginación por cursor, idempotencia y sincronización incremental) agrega recompensas, billetera, racha, progreso, logros y tienda con gemas. Las 22 operaciones restantes (materiales con IA, aprendizaje y notificaciones) llegan en las fases 6 a 8.
 - **Contrato:** `api/openapi.yaml` es la fuente de verdad. El backend debe cumplirlo y la app lo consume mediante Retrofit.
 
 ## Organización

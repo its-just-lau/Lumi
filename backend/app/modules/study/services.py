@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from app.core.errors import ApiError
 from app.modules.academics.repositories import SubjectRepository
 from app.modules.auth.entities import User
+from app.modules.gamification.services import RewardService
 from app.modules.study.repositories import StudySessionRepository
 from app.modules.study.schemas import (
     DailyStatistics,
@@ -158,12 +159,13 @@ class StudySessionService:
             self.session.rollback()
             raise _duplicate(payload.id) from exc
 
+        reward = RewardService(self.session).award_session(user, study_session)
         return {
             "session": StudySessionOut.model_validate(study_session).model_dump(
                 mode="json",
                 by_alias=True,
             ),
-            "rewardResult": None,
+            "rewardResult": reward.model_dump(mode="json", by_alias=True),
         }
 
     def statistics(self, user: User) -> StudyStatistics:

@@ -13,6 +13,7 @@ from app.core.errors import ApiError
 from app.core.etag import parse_if_match
 from app.modules.academics.repositories import SubjectRepository
 from app.modules.auth.entities import User
+from app.modules.gamification.services import RewardService
 from app.modules.tasks.entities import Task, TaskStatus
 from app.modules.tasks.repositories import SubtaskRepository, TaskRepository
 from app.modules.tasks.schemas import (
@@ -296,9 +297,10 @@ class TaskService:
             task.version += 1
             self.session.flush()
 
+        reward = RewardService(self.session).award_task(user, task)
         return {
             "task": _task_out(task).model_dump(mode="json", by_alias=True),
-            "rewardResult": None,
+            "rewardResult": reward.model_dump(mode="json", by_alias=True),
         }
 
     def reopen(

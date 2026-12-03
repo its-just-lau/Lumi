@@ -41,6 +41,7 @@ from app.modules.achievements.entities import (
     UserAchievement,
 )
 from app.modules.auth.entities import AuthProvider, User
+from app.modules.gamification.entities import Wallet, WalletTransaction, WalletTransactionType
 from app.modules.store.entities import StoreItem, StoreItemType
 from app.modules.tasks.entities import (
     Subtask,
@@ -164,6 +165,34 @@ def _seed_preferences(session: Session, user: User) -> None:
         print("Preferencias creadas.")
     else:
         print("Preferencias ya existían.")
+
+
+def _seed_wallet(session: Session, user: User, *, is_new: bool) -> None:
+    """Crea la billetera del demo con saldo inicial para poder usar la tienda.
+
+    El saldo solo se regala cuando la cuenta demo se crea en esta ejecución; en
+    ejecuciones posteriores se conservan las gemas ganadas o gastadas.
+    """
+    wallet = session.get(Wallet, user.id)
+    if wallet is not None:
+        print("Billetera ya existía.")
+        return
+
+    xp = 500 if is_new else 0
+    gems = 250 if is_new else 0
+    session.add(Wallet(user_id=user.id, xp=xp, gems=gems))
+    if is_new:
+        session.add(
+            WalletTransaction(
+                user_id=user.id,
+                type=WalletTransactionType.WELCOME_BONUS,
+                xp=xp,
+                gems=gems,
+            )
+        )
+        print(f"Billetera creada con {xp} XP y {gems} gemas de bienvenida.")
+    else:
+        print("Billetera creada en cero para una cuenta existente.")
 
 
 def _seed_academics(session: Session, user: User) -> dict[str, uuid.UUID]:
@@ -422,6 +451,7 @@ def seed(
         # flush explícito para respetar las claves foráneas.
         session.flush()
         _seed_preferences(session, user)
+        _seed_wallet(session, user, is_new=existing is None)
         subject_ids = _seed_academics(session, user)
         _seed_tasks(session, user, subject_ids)
         achievement_ids = _seed_catalogs(session)

@@ -57,7 +57,10 @@ def test_crear_sesion_calcula_la_duracion_neta(
     assert body["session"]["durationMinutes"] == 25
     assert body["session"]["status"] == "accepted"
     assert body["session"]["version"] == 1
-    assert body["rewardResult"] is None
+    assert body["rewardResult"]["status"] == "confirmed"
+    assert body["rewardResult"]["xpAwarded"] == 50
+    assert body["rewardResult"]["gemsAwarded"] == 25
+    assert body["rewardResult"]["wallet"] == {"xp": 50, "gems": 25}
 
     replay = client.post(
         "/api/v1/study-sessions",
