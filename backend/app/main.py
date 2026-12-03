@@ -14,7 +14,9 @@ from app.core.config import get_settings
 from app.core.errors import UnhandledErrorMiddleware, register_error_handlers
 from app.core.logging import configure_logging
 from app.core.request_id import REQUEST_ID_HEADER, RequestIdMiddleware
+from app.modules.auth.controllers import router as auth_router
 from app.modules.system.controllers import router as system_router
+from app.modules.users.controllers import router as users_router
 
 API_PREFIX = "/api/v1"
 API_TITLE = "Lumi API"
@@ -31,6 +33,12 @@ logger = logging.getLogger("lumi")
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Tareas de arranque y apagado del servicio."""
     settings = get_settings()
+    if settings.app_env == "production" and len(settings.jwt_secret) < 32:
+        raise RuntimeError(
+            "JWT_SECRET no está configurada o es demasiado corta. Defínela en el "
+            "panel de Render (mínimo 32 caracteres) antes de desplegar: sin ella no "
+            "se pueden firmar los tokens de acceso."
+        )
     logger.info("API iniciada (entorno=%s, versión=%s)", settings.app_env, __version__)
     yield
     logger.info("API detenida")
@@ -65,6 +73,8 @@ def create_app() -> FastAPI:
 
     register_error_handlers(app)
     app.include_router(system_router, prefix=API_PREFIX)
+    app.include_router(auth_router, prefix=API_PREFIX)
+    app.include_router(users_router, prefix=API_PREFIX)
     return app
 
 

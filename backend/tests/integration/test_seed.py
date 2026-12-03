@@ -14,21 +14,41 @@ CLAVE = "Clave-de-prueba-123"
 
 
 def _contar(engine_url: str) -> dict[str, int]:
+    """Cuenta solo los datos de la cuenta demo.
+
+    Otras pruebas de integración crean sus propios usuarios en la misma base, así
+    que contar toda la tabla haría que esta prueba dependiera del orden.
+    """
     engine = create_engine(engine_url)
     consultas = {
-        "users": "SELECT count(*) FROM users",
-        "semesters": "SELECT count(*) FROM semesters",
-        "subjects": "SELECT count(*) FROM subjects",
-        "tasks": "SELECT count(*) FROM tasks",
-        "subtasks": "SELECT count(*) FROM subtasks",
+        "users": "SELECT count(*) FROM users WHERE email = :email",
+        "semesters": (
+            "SELECT count(*) FROM semesters s "
+            "JOIN users u ON u.id = s.user_id WHERE u.email = :email"
+        ),
+        "subjects": (
+            "SELECT count(*) FROM subjects s "
+            "JOIN users u ON u.id = s.user_id WHERE u.email = :email"
+        ),
+        "tasks": (
+            "SELECT count(*) FROM tasks t JOIN users u ON u.id = t.user_id WHERE u.email = :email"
+        ),
+        "subtasks": (
+            "SELECT count(*) FROM subtasks st "
+            "JOIN tasks t ON t.id = st.task_id "
+            "JOIN users u ON u.id = t.user_id WHERE u.email = :email"
+        ),
         "store_items": "SELECT count(*) FROM store_items",
         "achievements": "SELECT count(*) FROM achievements",
-        "user_achievements": "SELECT count(*) FROM user_achievements",
+        "user_achievements": (
+            "SELECT count(*) FROM user_achievements ua "
+            "JOIN users u ON u.id = ua.user_id WHERE u.email = :email"
+        ),
     }
     try:
         with engine.connect() as connection:
             return {
-                nombre: connection.execute(text(sql)).scalar_one()
+                nombre: connection.execute(text(sql), {"email": CORREO}).scalar_one()
                 for nombre, sql in consultas.items()
             }
     finally:
