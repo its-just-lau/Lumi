@@ -6,7 +6,7 @@ import uuid
 from datetime import date
 from enum import StrEnum
 
-from sqlalchemy import Date, ForeignKey, String, Text
+from sqlalchemy import Date, ForeignKey, Index, String, Text
 from sqlalchemy import Uuid as SAUuid
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -26,6 +26,7 @@ class SubjectStatus(StrEnum):
 
 class Semester(Base, TimestampMixin, VersionMixin, SoftDeleteMixin):
     __tablename__ = "semesters"
+    __table_args__ = (Index("ix_semesters_user_updated_id", "user_id", "updated_at", "id"),)
 
     id: Mapped[uuid.UUID] = mapped_column(SAUuid, primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(
@@ -38,6 +39,7 @@ class Semester(Base, TimestampMixin, VersionMixin, SoftDeleteMixin):
 
 class Subject(Base, TimestampMixin, VersionMixin, SoftDeleteMixin):
     __tablename__ = "subjects"
+    __table_args__ = (Index("ix_subjects_user_updated_id", "user_id", "updated_at", "id"),)
 
     id: Mapped[uuid.UUID] = mapped_column(SAUuid, primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(

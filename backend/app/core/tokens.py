@@ -17,6 +17,7 @@ from typing import Any
 import jwt
 
 from app.core.config import get_settings
+from app.core.signing import signing_secret
 
 JWT_ALGORITHM = "HS256"
 JWT_ISSUER = "lumi-api"
@@ -33,15 +34,7 @@ class TokenInvalidError(Exception):
 
 def _secret() -> str:
     """Devuelve la clave de firma o falla con un mensaje accionable."""
-    secret = get_settings().jwt_secret
-    if not secret:
-        raise RuntimeError(
-            "JWT_SECRET no está configurada. Define una cadena aleatoria de al menos "
-            "32 caracteres en el entorno o en backend/.env."
-        )
-    if len(secret) < 32:
-        raise RuntimeError("JWT_SECRET es demasiado corta: usa al menos 32 caracteres aleatorios.")
-    return secret
+    return signing_secret()
 
 
 def create_access_token(

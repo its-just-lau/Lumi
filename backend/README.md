@@ -2,9 +2,9 @@
 
 API REST del proyecto Lumi. Implementa el contrato `api/openapi.yaml` (v1.4.0) bajo el prefijo `/api/v1`. Esta guía se actualiza en cada fase del plan (`PLAN_EJECUTOR_LUMI.md`).
 
-> **Estado actual: Fase 3.** El API ya tiene PostgreSQL con SQLAlchemy 2.0 y Alembic, una migración inicial reproducible, datos de demostración, `/health` con estado real de la base, el servicio público en Render y la autenticación completa (registro, login, Google, refresh con rotación, recuperación de contraseña, perfil y preferencias). La IA llega en la Fase 6.
+> **Estado actual: Fase 4 implementada, en revisión.** Sobre la Fase 3 (autenticación completa y despliegue en Render) se agregó el núcleo académico: semestres, materias, tareas con subtareas y sesiones de estudio, con `ETag`/`If-Match`, paginación por cursor, idempotencia y sincronización incremental con lápidas. Los premios llegan en la Fase 5 y la IA en la Fase 6.
 >
-> **URL pública de desarrollo:** pendiente de crear el servicio en Render (F2-07). Cuando exista, se anota aquí y en `AGENTS.md`.
+> **URL pública de desarrollo:** `https://lumi-api-e9hw.onrender.com` (plan Free, auto deploy desde `develop`).
 
 ## Requisitos
 
@@ -120,11 +120,11 @@ alembic downgrade base        # borra el esquema (solo desarrollo)
 alembic revision --autogenerate -m "describe el cambio"
 ```
 
-La migración inicial está en `alembic/versions/8eb960bc77f1_esquema_inicial.py`. Crea las tablas de autenticación, perfil, núcleo académico, tienda y logros. El correo de `users` es único sin distinguir mayúsculas mediante el índice `uq_users_email_lower`.
+La migración inicial está en `alembic/versions/8eb960bc77f1_esquema_inicial.py`. Crea las tablas de autenticación, perfil, núcleo académico, tienda y logros. El correo de `users` es único sin distinguir mayúsculas mediante el índice `uq_users_email_lower`. La migración de la Fase 4 (`b1f4c7d2e9a3_fase4_nucleo_academico.py`) agrega `study_sessions` e `idempotency_keys` y los índices `(user_id, updated_at, id)` que usan las listas sincronizables.
 
 ### Modelo de datos
 
-Diagrama de las tablas de la Fase 2. Las tablas de sesiones de estudio, monedero, materiales, cuestionarios y notificaciones se agregan en las fases 5, 6 y 7 con sus propias migraciones.
+Diagrama de las tablas implementadas hasta la Fase 4. Las tablas de monedero, materiales, cuestionarios y notificaciones se agregan en las fases 5, 6 y 7 con sus propias migraciones.
 
 ```mermaid
 erDiagram
@@ -134,9 +134,12 @@ erDiagram
     users ||--o{ semesters : "organiza"
     users ||--o{ subjects : "cursa"
     users ||--o{ tasks : "crea"
+    users ||--o{ study_sessions : "registra"
+    users ||--o{ idempotency_keys : "reintenta"
     users ||--o{ user_achievements : "desbloquea"
     semesters ||--o{ subjects : "agrupa"
     subjects ||--o{ tasks : "clasifica"
+    subjects ||--o{ study_sessions : "clasifica"
     tasks ||--o{ subtasks : "contiene"
     achievements ||--o{ user_achievements : "se obtiene"
 
@@ -236,15 +239,40 @@ erDiagram
         json effects
         boolean active
     }
+    study_sessions {
+        uuid id PK
+        uuid user_id FK
+        uuid subject_id FK
+        varchar mode
+        integer planned_minutes
+        integer paused_seconds
+        timestamptz started_at
+        timestamptz ended_at
+        varchar time_zone
+        integer duration_minutes
+        varchar status
+        integer version
+        timestamptz deleted_at
+    }
+    idempotency_keys {
+        uuid id PK
+        uuid user_id FK
+        varchar key
+        varchar request_hash
+        integer status_code
+        json response
+        timestamptz expires_at
+    }
 ```
 
 Reglas comunes:
 
-- `id` es UUID generado por el servidor; la semilla usa UUID v5 estables.
-- `version` sube en cada cambio y alimenta el `ETag`/`If-Match` de la Fase 4.
+- `id` es UUID. En autenticación lo genera el servidor; en semestres, materias, tareas, subtareas y sesiones lo genera el cliente para que pueda reintentar sin duplicar filas.
+- `version` sube en cada cambio y alimenta el `ETag`/`If-Match`.
 - `deleted_at` implementa el borrado lógico; las lecturas sincronizables pueden devolver filas borradas.
-- `created_at` y `updated_at` son `timestamptz` con `now()` de PostgreSQL.
+- `created_at` y `updated_at` son `timestamptz` con `now()` de PostgreSQL; las listas se ordenan por `(updated_at, id)`.
 - Los enums se guardan como `VARCHAR + CHECK` para que las migraciones sean portables.
+- `idempotency_keys` guarda la respuesta de una operación idempotente por usuario y llave, con vencimiento de 24 horas.
 
 ### Datos de demostración
 
@@ -301,7 +329,32 @@ python scripts/diff_openapi.py          # informa diferencias y sale con 0
 python scripts/diff_openapi.py --strict # sale con 1 si hay diferencias
 ```
 
-Compara rutas, métodos y `operationId`; los esquemas se comparan en las fases 4 y 8. Al cerrar la Fase 3 informa 72 operaciones en el contrato y 14 implementadas (`/health`, auth y perfil).
+Compara rutas, métodos y `operationId`; los esquemas se validan con Schemathesis (siguiente apartado) y la integración en CI llega en la Fase 8. Al cerrar la Fase 4 informa 72 operaciones en el contrato y 39 implementadas (salud, auth, perfil, núcleo académico, sesiones de estudio y sincronización); las 33 restantes son materiales, IA, progreso, tienda y notificaciones.
+
+### Pruebas de contrato con Schemathesis
+
+Schemathesis **no** está en `requirements-dev.txt`; se instala solo en el entorno local (`pip install schemathesis`) y en la Fase 8 se añadirá al CI. Se ejecuta contra un servidor local con la base de pruebas y un usuario recién registrado:
+
+```powershell
+# terminal 1: API contra la base de pruebas
+$env:DATABASE_URL = "postgresql+psycopg://lumi:lumi@localhost:5433/lumi_test"
+$env:JWT_SECRET = "una-clave-local-de-al-menos-32-caracteres"
+uvicorn app.main:app --port 8001
+
+# terminal 2: token real y ejecución
+$body = @{ name = "Pruebas"; email = "pruebas@example.com"; password = "ClaveSegura123"; timeZone = "America/Monterrey" } | ConvertTo-Json
+$token = (Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8001/api/v1/auth/register" -ContentType "application/json" -Body $body).accessToken
+schemathesis run ..\api\openapi.yaml -u "http://127.0.0.1:8001/api/v1" `
+  -H "Authorization: Bearer $token" `
+  --include-tag-regex "^(Sync|Semesters|Subjects|Tasks|Study sessions)$" -n 5
+```
+
+Los `operationId` del contrato no coinciden con los identificadores que genera Schemathesis para filtrar por nombre; se usan las etiquetas. Resultado al cerrar la Fase 4 (25 operaciones, 5 ejemplos por caso): **sin errores 5xx**. Hallazgos que quedan documentados:
+
+- `Semester.startDate` y `Semester.endDate` son opcionales en `SemesterInput` pero el esquema `Semester` los declara como cadena no nula. La API responde `null` cuando no se envían —el cliente Android ya los declara anulables— y se propone corregir el contrato en la v1.5.0 (`type: [string, 'null']`).
+- La API responde `404` para recursos inexistentes y `409` para ids repetidos; el contrato solo enumera `200/201/204` y `410` en varias rutas. `404` y `409` siguen las convenciones del proyecto y se documentarán en el contrato.
+- `422` por `cursor` inválido, `limit` fuera de 1–100, nombre vacío, color vacío, `timeZone` no IANA o `endedAt` anterior a `startedAt`. Son validaciones de negocio que el esquema laxo del contrato no expresa; se mantienen.
+- `rewardResult` viaja como `null` hasta la Fase 5, aunque `RewardResult` no sea anulable en el contrato. Está aprobado por el equipo y se corrige cuando la Fase 5 devuelva recompensas reales.
 
 ## Estructura actual
 
@@ -312,7 +365,7 @@ backend/
 ├── alembic.ini
 ├── alembic/
 │   ├── env.py                  # lee DATABASE_URL y registra los modelos
-│   └── versions/               # migración inicial
+│   └── versions/               # migración inicial y migración de la Fase 4
 ├── docs/
 │   └── modelo-datos.md         # diagrama ER en Mermaid
 ├── pyproject.toml              # configuración de ruff y pytest
@@ -323,8 +376,8 @@ backend/
 │   ├── seed_demo.py
 │   └── warmup.ps1
 ├── tests/
-│   ├── unit/                   # salud, errores, idioma, tokens, ETag, Google y esquemas
-│   └── integration/            # migraciones, semilla, health y auth con PostgreSQL
+│   ├── unit/                   # salud, errores, idioma, tokens, ETag, Google, sync, cursores y esquemas
+│   └── integration/            # migraciones, semilla, health, auth, académicos, tareas, estudio y sync
 └── app/
     ├── __init__.py             # versión del API
     ├── models.py               # registro central de entidades para Alembic
@@ -337,17 +390,24 @@ backend/
     │   ├── i18n.py             # mensajes es/en y negociación de Accept-Language
     │   ├── logging.py          # logs con request_id
     │   ├── request_id.py       # middleware X-Request-Id
-    │   ├── schemas.py          # CamelModel y validación de zona horaria
+    │   ├── schemas.py          # CamelModel, Instant, LocalTime y validación de zona horaria
     │   ├── security.py         # argon2id
+    │   ├── signing.py          # tokens firmados de cursor y sincronización
     │   └── tokens.py           # JWT de acceso y refresh opacos
     ├── integrations/
     │   └── google.py           # verificación de ID tokens de Google
-    ├── shared/                 # paginación y fechas UTC (fases posteriores)
+    ├── shared/
+    │   ├── pagination.py       # cursor firmado y orden (updated_at, id)
+    │   ├── sync.py             # syncRunToken, syncToken y contexto incremental
+    │   ├── idempotency.py      # Idempotency-Key y respuestas guardadas
+    │   └── rewards.py          # esquemas de recompensa (Fase 5)
     └── modules/
         ├── academics/          # semestres y materias
         ├── achievements/       # catálogo de logros
         ├── auth/               # registro, login, tokens, resets y Google
         ├── store/              # catálogo de la tienda
+        ├── study/              # sesiones de estudio y estadísticas
+        ├── sync/               # GET /sync/state
         ├── system/             # controllers y schemas de /health
         ├── tasks/              # tareas y subtareas
         └── users/              # perfil y preferencias
@@ -363,6 +423,8 @@ Los controladores llaman a servicios, los servicios a repositorios y los reposit
 - **Middleware:** CORS queda en el exterior para que los errores también lleven sus encabezados, y el manejador de errores va dentro del de `X-Request-Id`.
 - **Swagger:** es *code-first*; la fuente de verdad sigue siendo `api/openapi.yaml`.
 - **Base de datos:** borrado lógico con `deleted_at`, `version` para `ETag`/`If-Match`, enums como `VARCHAR + CHECK` y UUID como clave primaria.
+- **Paginación y sincronización:** listas ordenadas por `(updated_at, id)` con cursor firmado y `syncToken` de agua; las respuestas incluyen `nextCursor`, `hasMore`, `syncToken` y `serverTime`.
+- **Idempotencia:** `Idempotency-Key` obligatoria en completar/reabrir tareas y registrar sesiones; la respuesta se guarda en la misma transacción que el cambio.
 
 ## Autenticación (Fase 3)
 
@@ -380,6 +442,19 @@ Los controladores llaman a servicios, los servicios a repositorios y los reposit
 - **Google:** `POST /auth/google` verifica firma, expiración, emisor, `email_verified` y audiencia con `google-auth`. Si el correo no existe se crea la cuenta con zona horaria `UTC` (Google no la entrega); si existe, se vincula y se conserva la contraseña local.
 - **Códigos de error añadidos:** `INVALID_CREDENTIALS`, `EMAIL_ALREADY_EXISTS`, `TOKEN_EXPIRED` y `REFRESH_TOKEN_INVALID`. El cliente Android ya los reconoce; el contrato los admite porque su lista de códigos es abierta.
 
+## Núcleo académico y sincronización (Fase 4)
+
+- **Recursos:** `semesters`, `subjects`, `tasks` (con `subtasks`) y `study-sessions`, más `GET /sync/state`. Son 25 operaciones nuevas: `listSemesters`, `createSemester`, `getSemester`, `updateSemester`, `deleteSemester`, las equivalentes de materias y tareas, `createSubtask`/`updateSubtask`/`deleteSubtask`, `completeTask`/`reopenTask`, `listStudySessions`/`createStudySession`/`getStudySession`/`getStudyStatistics` y `getSyncState`.
+- **IDs del cliente:** semestres, materias, tareas, subtareas y sesiones reciben el `id` en el cuerpo. Si ya existe en cualquier cuenta se responde `409 CONFLICT` con `details.reason = ID_ALREADY_EXISTS`; así el reintento de un `POST` no duplica filas.
+- **Concurrencia:** las lecturas `GET /{id}` devuelven `ETag: "<version>"`. Los `PUT` exigen `If-Match`; si la versión cambió responden `409 VERSION_CONFLICT` con el recurso actual en `details.resource`. El `DELETE` es lógico y **no** lleva `If-Match` (así lo define `openapi.yaml` v1.4.0). Sin `If-Match` se responde `422`.
+- **Subtareas:** `PUT /tasks/{id}` reemplaza la lista completa; las subtareas ausentes se marcan como borradas. Las rutas `/tasks/{id}/subtasks` permiten crear, actualizar (con `If-Match`) y borrar una subtarea suelta.
+- **Completar y reabrir:** `PATCH /tasks/{id}/complete` y `/reopen` exigen `Idempotency-Key` (UUID). La duración y el premio llegan en la Fase 5: aquí solo cambia `status`, `completedAt` y `version`, y `rewardResult` viaja como `null`. Una tarea borrada responde `410 RESOURCE_DELETED`.
+- **Idempotencia:** la tabla `idempotency_keys` guarda la respuesta por `(user_id, key)`. Repetir la misma llave con el mismo cuerpo devuelve la respuesta original (mismo `201`/`200`); con otro cuerpo responde `409 CONFLICT` con `details.reason = IDEMPOTENCY_KEY_REUSED`. Las llaves vencen a las 24 horas.
+- **Sesiones de estudio:** `POST /study-sessions` calcula `durationMinutes = max(0, (endedAt - startedAt) - pausedSeconds) // 60`, todo en segundos. La materia es opcional y debe pertenecer al usuario. `GET /study-sessions/statistics` agrega las sesiones vigentes y devuelve `totalSessions`, `totalMinutes`, `averageMinutes`, `byMode`, `bySubject` y `daily` (día local según la zona IANA de cada sesión).
+- **Paginación:** todas las listas aceptan `limit` (1–100) y `cursor`. El cursor es un JWT firmado que apunta a `(updated_at, id)` y está atado al usuario y a la colección; dura 24 horas. Se pide `limit + 1` para calcular `hasMore` sin contar la tabla.
+- **Sincronización:** `GET /sync/state` devuelve `serverTime`, un `syncRunToken` de 30 minutos y el orden de colecciones (`semesters`, `subjects`, `tasks`, `study-sessions`, `materials`). Sin `syncToken` las listas son completas y excluyen lo borrado. Con `syncToken` son incrementales: devuelven lo cambiado desde ese punto **incluidas las lápidas** (`deletedAt`), filtrado por `updated_at >= watermark` y ordenado por `(updated_at, id)`. El `syncToken` dura 30 días; si venció o está manipulado se responde `410 SYNC_EXPIRED`.
+- **Índices:** `(user_id, updated_at, id)` en `semesters`, `subjects`, `tasks` y `study_sessions`, y `ux (user_id, key)` en `idempotency_keys`.
+
 ## Variables de entorno
 
 El archivo real `backend/.env` está ignorado por Git. Se versiona `.env.example` con marcadores, sin secretos.
@@ -396,6 +471,7 @@ El archivo real `backend/.env` está ignorado por Git. Se versiona `.env.example
 | `JWT_ACCESS_MINUTES`, `JWT_REFRESH_DAYS` | 3 | Vigencia del access token (15 min) y del refresh (30 días). |
 | `PASSWORD_RESET_MINUTES` | 3 | Vigencia del token de restablecimiento (30 min). |
 | `GOOGLE_WEB_CLIENT_ID` | 3 | Audiencia esperada en los ID tokens de Google. |
+| `SYNC_RUN_MINUTES`, `SYNC_TOKEN_DAYS`, `CURSOR_HOURS`, `IDEMPOTENCY_HOURS` | 4 | Vigencias de sincronización (30 min / 30 días), cursores (24 h) e idempotencia (24 h). Tienen valores por defecto y no son secretos. |
 | `GEMINI_API_KEY`, `GEMINI_MODEL`, `AI_DAILY_LIMIT_PER_USER` | 6 | Generación con IA. |
 | `REMINDER_CRON_TOKEN`, `FCM_SERVICE_ACCOUNT_JSON_PATH` | 7 | Recordatorios opcionales. |
 
