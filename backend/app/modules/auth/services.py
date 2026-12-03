@@ -36,6 +36,7 @@ from app.modules.auth.schemas import (
     ResetPasswordRequest,
     UserResponse,
 )
+from app.modules.gamification.repositories import WalletRepository
 from app.modules.users.repositories import PreferenceRepository
 
 LOGGER = logging.getLogger("lumi.auth")
@@ -62,6 +63,7 @@ class AuthService:
         self.refresh_tokens = RefreshTokenRepository(session)
         self.password_resets = PasswordResetRepository(session)
         self.preferences = PreferenceRepository(session)
+        self.wallets = WalletRepository(session)
 
     def register(self, payload: RegisterRequest) -> AuthResponse:
         """Crea la cuenta, sus preferencias y devuelve una sesión iniciada."""
@@ -82,6 +84,7 @@ class AuthService:
                 selected_goals=payload.selected_goals,
                 daily_goal_minutes=payload.daily_goal_minutes,
             )
+            self.wallets.create(user.id)
             response = self._issue_tokens(user)
             self.session.commit()
         except IntegrityError as exc:
@@ -138,6 +141,7 @@ class AuthService:
             )
             self.session.flush()
             self.preferences.create(user_id=user.id)
+            self.wallets.create(user.id)
         elif user.auth_provider == AuthProvider.LOCAL:
             # Vinculación: conserva la contraseña local y permite ambos accesos.
             user.auth_provider = AuthProvider.GOOGLE

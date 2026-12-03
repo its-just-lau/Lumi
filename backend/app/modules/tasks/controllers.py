@@ -140,8 +140,8 @@ def delete_task(
     response_model=TaskCompletionResponse,
     summary="Completar tarea",
     description=(
-        "Requiere `Idempotency-Key`. En la Fase 4 solo cambia el estado; el premio "
-        "se calcula en la Fase 5 y por eso `rewardResult` viaja nulo."
+        "Requiere `Idempotency-Key`. La primera finalización otorga la recompensa; "
+        "reabrir y volver a completar no la duplica."
     ),
     operation_id="completeTask",
 )

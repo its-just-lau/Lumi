@@ -124,7 +124,7 @@ La migración inicial está en `alembic/versions/8eb960bc77f1_esquema_inicial.py
 
 ### Modelo de datos
 
-Diagrama de las tablas implementadas hasta la Fase 4. Las tablas de monedero, materiales, cuestionarios y notificaciones se agregan en las fases 5, 6 y 7 con sus propias migraciones.
+Diagrama de las tablas implementadas hasta la Fase 5. Las tablas de materiales, cuestionarios y notificaciones se agregan en las fases 6 y 7 con sus propias migraciones.
 
 ```mermaid
 erDiagram
@@ -137,6 +137,15 @@ erDiagram
     users ||--o{ study_sessions : "registra"
     users ||--o{ idempotency_keys : "reintenta"
     users ||--o{ user_achievements : "desbloquea"
+    users ||--|| wallets : "acumula"
+    users ||--o{ wallet_transactions : "registra"
+    users ||--o| streaks : "mantiene"
+    users ||--o{ store_inventory : "posee"
+    users ||--o{ store_purchases : "compra"
+    users ||--o{ inventory_uses : "usa"
+    store_items ||--o{ store_inventory : "inventaría"
+    store_items ||--o{ store_purchases : "se compra"
+    store_items ||--o{ inventory_uses : "se usa"
     semesters ||--o{ subjects : "agrupa"
     subjects ||--o{ tasks : "clasifica"
     subjects ||--o{ study_sessions : "clasifica"
@@ -239,6 +248,49 @@ erDiagram
         json effects
         boolean active
     }
+    wallets {
+        uuid user_id PK
+        integer xp
+        integer gems
+    }
+    wallet_transactions {
+        uuid id PK
+        uuid user_id FK
+        varchar type
+        integer xp
+        integer gems
+        uuid reference_id
+        timestamptz created_at
+    }
+    streaks {
+        uuid user_id PK
+        integer current
+        integer longest
+        date last_active_date
+        timestamptz updated_at
+    }
+    store_inventory {
+        uuid user_id PK
+        uuid item_id PK
+        integer quantity
+    }
+    store_purchases {
+        uuid id PK
+        uuid user_id FK
+        uuid item_id FK
+        integer quantity
+        integer unit_price_gems
+        integer total_gems
+        timestamptz created_at
+    }
+    inventory_uses {
+        uuid id PK
+        uuid user_id FK
+        uuid item_id FK
+        integer quantity
+        date activity_date
+        timestamptz used_at
+    }
     study_sessions {
         uuid id PK
         uuid user_id FK
@@ -273,6 +325,9 @@ Reglas comunes:
 - `created_at` y `updated_at` son `timestamptz` con `now()` de PostgreSQL; las listas se ordenan por `(updated_at, id)`.
 - Los enums se guardan como `VARCHAR + CHECK` para que las migraciones sean portables.
 - `idempotency_keys` guarda la respuesta de una operación idempotente por usuario y llave, con vencimiento de 24 horas.
+- `wallets` es el saldo vigente (`xp`, `gems`) con `CHECK >= 0`; `wallet_transactions` es un libro mayor de solo inserción y se escribe en la misma transacción que el cambio de saldo.
+- `streaks` guarda la última racha calculada; se recalcula desde las sesiones de estudio y se puede reconstruir si la fila falta.
+- `store_inventory.quantity` tiene `CHECK >= 0`; las compras y los usos son registros históricos y no se actualizan.
 
 ### Datos de demostración
 
@@ -283,6 +338,8 @@ python scripts/seed_demo.py --password "MiClaveSegura"
 ```
 
 El script es idempotente y usa UUID estables. Crea el usuario `demo@lumi.app`, dos semestres, cuatro materias, ocho tareas con subtareas, cuatro artículos de tienda y nueve logros. Si el usuario no existe, genera una contraseña y la imprime **una sola vez**; no se guarda en el repositorio. También acepta `SEED_DEMO_PASSWORD` como variable de entorno.
+
+Al crear la cuenta demo por primera vez, la billetera recibe 500 XP y 250 gemas de bienvenida (`welcome_bonus`) para poder probar la tienda sin completar tareas; en ejecuciones posteriores se conserva el saldo real y solo se crea en cero si faltaba. La semilla no duplica movimientos ni compras.
 
 La contraseña del usuario demo compartido (Neon y Docker) se acuerda con el equipo y **no se versiona**: se pasa con `--password` o `SEED_DEMO_PASSWORD` al sembrar y se guarda en las notas privadas del equipo. En producción conviene rotarla antes de una demo pública, porque cualquiera que la conozca puede modificar los datos de demostración.
 
@@ -365,7 +422,7 @@ backend/
 ├── alembic.ini
 ├── alembic/
 │   ├── env.py                  # lee DATABASE_URL y registra los modelos
-│   └── versions/               # migración inicial y migración de la Fase 4
+│   └── versions/               # migración inicial, Fase 4 y Fase 5
 ├── docs/
 │   └── modelo-datos.md         # diagrama ER en Mermaid
 ├── pyproject.toml              # configuración de ruff y pytest
@@ -376,8 +433,8 @@ backend/
 │   ├── seed_demo.py
 │   └── warmup.ps1
 ├── tests/
-│   ├── unit/                   # salud, errores, idioma, tokens, ETag, Google, sync, cursores y esquemas
-│   └── integration/            # migraciones, semilla, health, auth, académicos, tareas, estudio y sync
+│   ├── unit/                   # salud, errores, idioma, tokens, ETag, Google, sync, cursores, esquemas y recompensas
+│   └── integration/            # migraciones, semilla, health, auth, académicos, tareas, estudio, sync y gamificación
 └── app/
     ├── __init__.py             # versión del API
     ├── models.py               # registro central de entidades para Alembic
@@ -405,7 +462,8 @@ backend/
         ├── academics/          # semestres y materias
         ├── achievements/       # catálogo de logros
         ├── auth/               # registro, login, tokens, resets y Google
-        ├── store/              # catálogo de la tienda
+        ├── gamification/       # billetera, recompensas, racha, progreso y logros
+        ├── store/              # catálogo, inventario, compras y usos
         ├── study/              # sesiones de estudio y estadísticas
         ├── sync/               # GET /sync/state
         ├── system/             # controllers y schemas de /health
@@ -424,7 +482,7 @@ Los controladores llaman a servicios, los servicios a repositorios y los reposit
 - **Swagger:** es *code-first*; la fuente de verdad sigue siendo `api/openapi.yaml`.
 - **Base de datos:** borrado lógico con `deleted_at`, `version` para `ETag`/`If-Match`, enums como `VARCHAR + CHECK` y UUID como clave primaria.
 - **Paginación y sincronización:** listas ordenadas por `(updated_at, id)` con cursor firmado y `syncToken` de agua; las respuestas incluyen `nextCursor`, `hasMore`, `syncToken` y `serverTime`.
-- **Idempotencia:** `Idempotency-Key` obligatoria en completar/reabrir tareas y registrar sesiones; la respuesta se guarda en la misma transacción que el cambio.
+- **Idempotencia:** `Idempotency-Key` obligatoria en completar/reabrir tareas, registrar sesiones, comprar en la tienda y usar artículos del inventario; la respuesta se guarda en la misma transacción que el cambio.
 
 ## Autenticación (Fase 3)
 
@@ -448,14 +506,57 @@ Los controladores llaman a servicios, los servicios a repositorios y los reposit
 - **IDs del cliente:** semestres, materias, tareas, subtareas y sesiones reciben el `id` en el cuerpo. Si ya existe en cualquier cuenta se responde `409 CONFLICT` con `details.reason = ID_ALREADY_EXISTS`; así el reintento de un `POST` no duplica filas.
 - **Concurrencia:** las lecturas `GET /{id}` devuelven `ETag: "<version>"`. Los `PUT` exigen `If-Match`; si la versión cambió responden `409 VERSION_CONFLICT` con el recurso actual en `details.resource`. El `DELETE` es lógico y **no** lleva `If-Match` (así lo define `openapi.yaml` v1.4.0). Sin `If-Match` se responde `422`.
 - **Subtareas:** `PUT /tasks/{id}` reemplaza la lista completa; las subtareas ausentes se marcan como borradas. Las rutas `/tasks/{id}/subtasks` permiten crear, actualizar (con `If-Match`) y borrar una subtarea suelta.
-- **Completar y reabrir:** `PATCH /tasks/{id}/complete` y `/reopen` exigen `Idempotency-Key` (UUID). La duración y el premio llegan en la Fase 5: aquí solo cambia `status`, `completedAt` y `version`, y `rewardResult` viaja como `null`. Una tarea borrada responde `410 RESOURCE_DELETED`.
+- **Completar y reabrir:** `PATCH /tasks/{id}/complete` y `/reopen` exigen `Idempotency-Key` (UUID). Completar cambia `status`, `completedAt`, `version` y `rewardedAt`, y devuelve el `rewardResult` de la Fase 5. Reabrir no retira el premio: volver a completar responde `ALREADY_REWARDED`. Una tarea borrada responde `410 RESOURCE_DELETED`.
 - **Idempotencia:** la tabla `idempotency_keys` guarda la respuesta por `(user_id, key)`. Repetir la misma llave con el mismo cuerpo devuelve la respuesta original (mismo `201`/`200`); con otro cuerpo responde `409 CONFLICT` con `details.reason = IDEMPOTENCY_KEY_REUSED`. Las llaves vencen a las 24 horas.
 - **Sesiones de estudio:** `POST /study-sessions` calcula `durationMinutes = max(0, (endedAt - startedAt) - pausedSeconds) // 60`, todo en segundos. La materia es opcional y debe pertenecer al usuario. `GET /study-sessions/statistics` agrega las sesiones vigentes y devuelve `totalSessions`, `totalMinutes`, `averageMinutes`, `byMode`, `bySubject` y `daily` (día local según la zona IANA de cada sesión).
 - **Paginación:** todas las listas aceptan `limit` (1–100) y `cursor`. El cursor es un JWT firmado que apunta a `(updated_at, id)` y está atado al usuario y a la colección; dura 24 horas. Se pide `limit + 1` para calcular `hasMore` sin contar la tabla.
 - **Sincronización:** `GET /sync/state` devuelve `serverTime`, un `syncRunToken` de 30 minutos y el orden de colecciones (`semesters`, `subjects`, `tasks`, `study-sessions`, `materials`). Sin `syncToken` las listas son completas y excluyen lo borrado. Con `syncToken` son incrementales: devuelven lo cambiado desde ese punto **incluidas las lápidas** (`deletedAt`), filtrado por `updated_at >= watermark` y ordenado por `(updated_at, id)`. El `syncToken` dura 30 días; si venció o está manipulado se responde `410 SYNC_EXPIRED`.
 - **Índices:** `(user_id, updated_at, id)` en `semesters`, `subjects`, `tasks` y `study_sessions`, y `ux (user_id, key)` en `idempotency_keys`.
 
-## Variables de entorno
+## Gamificación y tienda (Fase 5)
+
+- **Operaciones:** `GET /wallet`, `GET /wallet/transactions`, `GET /progress`, `GET /progress/weekly`, `GET /progress/streak`, `GET /progress/achievements`, `GET /store/items`, `GET /store/purchases`, `POST /store/purchases`, `GET /store/inventory` y `POST /store/inventory/{itemId}/use`. Son 11 operaciones nuevas con los `operationId` del contrato.
+- **Fuente del saldo:** solo el servidor otorga XP y gemas. El cliente nunca envía cantidades; `rewardResult` acompaña a `PATCH /tasks/{id}/complete` y `POST /study-sessions`.
+- **Billetera:** `wallets` guarda el saldo vigente y `wallet_transactions` el libro mayor de solo inserción (`task_reward`, `study_reward`, `purchase`, `admin_adjustment`, `welcome_bonus`). Ambos se escriben en la misma transacción, con `CHECK >= 0` en XP y gemas. Las cuentas anteriores a la Fase 5 reciben una billetera en cero en la migración.
+- **Nivel:** `level = 1 + xp // 100`; el XP es acumulado y no se gasta. Las gemas sí se gastan en la tienda.
+
+### Reglas de recompensa (provisionales)
+
+Estos valores están **pendientes de confirmación con el equipo**. Se implementan así para poder probar la economía de extremo a extremo y se ajustan en un solo lugar (`app/modules/gamification/rewards.py`).
+
+| Acción | XP | Gemas | Condición |
+|---|---|---|---|
+| Primera finalización de una tarea | 20 | 10 | Una sola vez por tarea (`tasks.rewarded_at`); reabrir y volver a completar no duplica el premio (`ALREADY_REWARDED`). |
+| Sesión de estudio | 2 por minuto neto | 1 por minuto neto | Mínimo 5 minutos (`SESSION_TOO_SHORT`); la sesión no puede terminar más de 5 minutos en el futuro (`SESSION_INCOMPLETE`) ni cruzarse con otra vigente (`SESSION_OVERLAP`). |
+| Tope diario | 600 | 300 | Se aplica al premio de sesiones de estudio; al alcanzarlo se responde `DAILY_LIMIT_REACHED`. |
+
+- **Sesiones:** el minuto neto es `(endedAt - startedAt - pausedSeconds) // 60`, el mismo que ya calcula la Fase 4. Las sesiones creadas con `Idempotency-Key` repetida devuelven el mismo `rewardResult` sin volver a premiar.
+- **Tareas:** el premio se otorga al pasar a `completed`; si la tarea ya estaba completada y se repite la operación con otra llave, también responde `ALREADY_REWARDED` sin sumar.
+- **Motivos del contrato:** se usan `ALREADY_REWARDED`, `DAILY_LIMIT_REACHED`, `SESSION_TOO_SHORT`, `SESSION_INCOMPLETE` y `SESSION_OVERLAP`. `NOT_ELIGIBLE` y `OUTSIDE_OFFLINE_WINDOW` quedan reservados para las fases 6 y 7 (contenido generado y ventana sin conexión).
+
+### Racha
+
+- Se calcula con los días locales (`users.time_zone`) que tienen al menos una sesión de estudio vigente y duración mayor que cero.
+- `current` cuenta días consecutivos hacia atrás. Si la última actividad fue ayer, la racha sigue viva hasta que termine el día de hoy; si fue antes de ayer, vale 0.
+- `longest` es el tramo más largo registrado. La fila `streaks` guarda una foto (`current`, `longest`, `last_active_date`) que se recalcula desde las sesiones, por lo que se puede reconstruir.
+- Los logros `streak_3` y `streak_7` se desbloquean con la racha más larga.
+
+### Progreso y logros
+
+- `GET /progress` devuelve `totalStudyMinutes`, `completedTasks`, `currentStreak`, `longestStreak`, `level`, `xp` y `completedLessons`. Este último se acordó con el equipo (2026-11-25) y vale 0 hasta que la Fase 6 implemente las lecciones.
+- `GET /progress/weekly` devuelve exactamente 7 días hasta hoy en la zona del usuario, con `date`, `minutes` y `xp` por día, más `totalMinutes`, `weeklyXp` y `goalMinutes`. `goalMinutes` es la meta diaria de `user_preferences.daily_goal_minutes` multiplicada por 7. El registro crea la preferencia con 30 minutos, así que la meta semanal por defecto es 210; se respeta el valor guardado del usuario (el borrador del plan mencionaba 60 minutos por defecto, pero la preferencia real manda).
+- Los minutos se agrupan por la fecha local de `startedAt`; el XP por la fecha local del movimiento en `wallet_transactions`.
+- `GET /progress/achievements` devuelve el catálogo sembrado con `code`, `title`, `description`, `unlocked`, `unlockedAt` y `progress { current, target }`. Los logros de materiales, lecciones y cuestionarios (`first_material`, `first_lesson`, `quiz_pass`, `quiz_perfect`) quedan bloqueados con avance 0 hasta la Fase 6.
+- El desbloqueo es idempotente: cada premio reevalúa el catálogo y solo inserta en `user_achievements` lo que aún falta.
+
+### Tienda e inventario
+
+- `GET /store/items` lista el catálogo activo ordenado por precio. El catálogo lo siembra `scripts/seed_demo.py` (4 artículos de 60, 80, 100 y 250 gemas); no hay endpoint de administración.
+- `POST /store/purchases` exige `Idempotency-Key` y bloquea la fila de la billetera (`SELECT ... FOR UPDATE`) antes de descontar. Si no alcanza responde `422 INSUFFICIENT_GEMS` con `details.required` y `details.available`; en ese caso no descuenta, no crea la compra y no entrega inventario.
+- La compra guarda el precio unitario del momento (`unit_price_gems`) y el total (`total_gems`). Repetir la misma llave con el mismo cuerpo devuelve la misma compra; con otro cuerpo responde `409 CONFLICT` (`IDEMPOTENCY_KEY_REUSED`).
+- `GET /store/inventory` solo devuelve artículos con cantidad mayor que cero. `POST /store/inventory/{itemId}/use` exige `Idempotency-Key`, descuenta unidades y registra el uso con el efecto del artículo; si no hay unidades responde `422 VALIDATION_ERROR` sin modificar el inventario.
+- **Concurrencia:** dos compras simultáneas con saldo para una sola unidad dan una `200` y una `422`, nunca un saldo negativo. Está cubierto por una prueba de integración con dos hilos.
+
 
 El archivo real `backend/.env` está ignorado por Git. Se versiona `.env.example` con marcadores, sin secretos.
 

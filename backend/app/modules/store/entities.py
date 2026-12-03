@@ -3,9 +3,21 @@
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, date, datetime
 from enum import StrEnum
 
-from sqlalchemy import JSON, Boolean, Integer, String, Text, text
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    CheckConstraint,
+    Date,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    text,
+)
 from sqlalchemy import Uuid as SAUuid
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -44,4 +56,58 @@ class StoreItem(Base, TimestampMixin):
     )
     active: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default=text("true")
+    )
+
+
+class Inventory(Base, TimestampMixin):
+    """Cantidad de cada artículo que posee el usuario."""
+
+    __tablename__ = "store_inventory"
+    __table_args__ = (CheckConstraint("quantity >= 0", name="cantidad_no_negativa"),)
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        SAUuid, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    item_id: Mapped[uuid.UUID] = mapped_column(
+        SAUuid, ForeignKey("store_items.id", ondelete="CASCADE"), primary_key=True
+    )
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+
+
+class Purchase(Base):
+    """Compra registrada; conserva el precio unitario del momento."""
+
+    __tablename__ = "store_purchases"
+
+    id: Mapped[uuid.UUID] = mapped_column(SAUuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    item_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("store_items.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+    unit_price_gems: Mapped[int] = mapped_column(Integer, nullable=False)
+    total_gems: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
+    )
+
+
+class InventoryUse(Base):
+    """Uso de un artículo del inventario (boost, congelador, cosmético...)."""
+
+    __tablename__ = "inventory_uses"
+
+    id: Mapped[uuid.UUID] = mapped_column(SAUuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    item_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("store_items.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+    activity_date: Mapped[date | None] = mapped_column(Date)
+    used_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
     )

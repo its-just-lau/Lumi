@@ -21,7 +21,7 @@ from alembic.config import Config
 from fastapi.testclient import TestClient
 
 from app.core.config import get_settings
-from app.core.database import reset_engine
+from app.core.database import get_session_factory, reset_engine
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 PASSWORD = "ClaveSegura123"
@@ -88,3 +88,15 @@ def usuario(client: TestClient) -> dict[str, object]:
 def otro_usuario(client: TestClient) -> dict[str, object]:
     """Segundo usuario para comprobar el aislamiento entre cuentas."""
     return _registrar(client)
+
+
+@pytest.fixture(scope="session")
+def catalogo(esquema_migrado: str) -> dict[str, object]:
+    """Carga el catálogo de logros y artículos de la tienda en la base de pruebas."""
+    from scripts.seed_demo import _seed_catalogs
+
+    reset_engine()
+    with get_session_factory()() as session:
+        achievement_ids = _seed_catalogs(session)
+        session.commit()
+    return {"achievements": achievement_ids}

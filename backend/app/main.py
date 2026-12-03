@@ -16,6 +16,8 @@ from app.core.logging import configure_logging
 from app.core.request_id import REQUEST_ID_HEADER, RequestIdMiddleware
 from app.modules.academics.controllers import router as academics_router
 from app.modules.auth.controllers import router as auth_router
+from app.modules.gamification.controllers import router as gamification_router
+from app.modules.store.controllers import router as store_router
 from app.modules.study.controllers import router as study_router
 from app.modules.sync.controllers import router as sync_router
 from app.modules.system.controllers import router as system_router
@@ -83,6 +85,8 @@ def create_app() -> FastAPI:
     app.include_router(academics_router, prefix=API_PREFIX)
     app.include_router(tasks_router, prefix=API_PREFIX)
     app.include_router(study_router, prefix=API_PREFIX)
+    app.include_router(gamification_router, prefix=API_PREFIX)
+    app.include_router(store_router, prefix=API_PREFIX)
     return app
 
 
