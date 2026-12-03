@@ -6,7 +6,7 @@ import uuid
 from datetime import date, datetime, time
 from enum import StrEnum
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, String, Text, Time
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Index, String, Text, Time
 from sqlalchemy import Uuid as SAUuid
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -32,6 +32,7 @@ class TaskStatus(StrEnum):
 
 class Task(Base, TimestampMixin, VersionMixin, SoftDeleteMixin):
     __tablename__ = "tasks"
+    __table_args__ = (Index("ix_tasks_user_updated_id", "user_id", "updated_at", "id"),)
 
     id: Mapped[uuid.UUID] = mapped_column(SAUuid, primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(

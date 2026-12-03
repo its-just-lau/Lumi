@@ -36,6 +36,12 @@ class Settings(BaseSettings):
     password_reset_minutes: int = 30
     google_web_client_id: str = ""
 
+    # Sincronización e idempotencia (Fase 4). Son valores de operación, no secretos.
+    sync_run_minutes: int = 30
+    sync_token_days: int = 30
+    cursor_hours: int = 24
+    idempotency_hours: int = 24
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _parse_cors_origins(cls, value: object) -> object:

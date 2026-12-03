@@ -12,16 +12,19 @@ levanta un contenedor `postgres:17` y define esta variable.
 from __future__ import annotations
 
 import os
+import uuid
 from pathlib import Path
 
 import pytest
 from alembic import command
 from alembic.config import Config
+from fastapi.testclient import TestClient
 
 from app.core.config import get_settings
 from app.core.database import reset_engine
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
+PASSWORD = "ClaveSegura123"
 
 
 @pytest.fixture(scope="session")
@@ -52,3 +55,36 @@ def esquema_migrado(database_url: str) -> str:
     os.environ.pop("DATABASE_URL", None)
     get_settings.cache_clear()
     reset_engine()
+
+
+def _registrar(client: TestClient) -> dict[str, object]:
+    """Crea una cuenta nueva y devuelve sus cabeceras autenticadas."""
+    email = f"fase4-{uuid.uuid4().hex[:12]}@example.com"
+    response = client.post(
+        "/api/v1/auth/register",
+        json={
+            "name": "Usuario de pruebas",
+            "email": email,
+            "password": PASSWORD,
+            "timeZone": "America/Monterrey",
+        },
+    )
+    assert response.status_code == 201, response.text
+    body = response.json()
+    return {
+        "id": body["user"]["id"],
+        "email": email,
+        "headers": {"Authorization": f"Bearer {body['accessToken']}"},
+    }
+
+
+@pytest.fixture
+def usuario(client: TestClient) -> dict[str, object]:
+    """Usuario autenticado dueño de los datos de la prueba."""
+    return _registrar(client)
+
+
+@pytest.fixture
+def otro_usuario(client: TestClient) -> dict[str, object]:
+    """Segundo usuario para comprobar el aislamiento entre cuentas."""
+    return _registrar(client)

@@ -14,8 +14,12 @@ from app.core.config import get_settings
 from app.core.errors import UnhandledErrorMiddleware, register_error_handlers
 from app.core.logging import configure_logging
 from app.core.request_id import REQUEST_ID_HEADER, RequestIdMiddleware
+from app.modules.academics.controllers import router as academics_router
 from app.modules.auth.controllers import router as auth_router
+from app.modules.study.controllers import router as study_router
+from app.modules.sync.controllers import router as sync_router
 from app.modules.system.controllers import router as system_router
+from app.modules.tasks.controllers import router as tasks_router
 from app.modules.users.controllers import router as users_router
 
 API_PREFIX = "/api/v1"
@@ -75,6 +79,10 @@ def create_app() -> FastAPI:
     app.include_router(system_router, prefix=API_PREFIX)
     app.include_router(auth_router, prefix=API_PREFIX)
     app.include_router(users_router, prefix=API_PREFIX)
+    app.include_router(sync_router, prefix=API_PREFIX)
+    app.include_router(academics_router, prefix=API_PREFIX)
+    app.include_router(tasks_router, prefix=API_PREFIX)
+    app.include_router(study_router, prefix=API_PREFIX)
     return app
 
 
