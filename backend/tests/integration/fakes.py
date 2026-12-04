@@ -9,6 +9,7 @@ from typing import Any
 
 from app.core.database import get_session_factory
 from app.integrations.ai import GeneratedContent, build_generated_content
+from app.integrations.fcm import InvalidPushToken, PushError
 from app.integrations.memory import InMemoryBlobStore, InMemoryContentStore
 from app.workers.material_pipeline import PipelineError, run_from_message
 
@@ -123,6 +124,21 @@ class LocalPublisherFake:
 
     def publish(self, message: dict[str, Any]) -> None:
         self.messages.append(message)
+
+
+class FakePushSender:
+    """Registra los avisos enviados y permite simular tokens muertos."""
+
+    def __init__(self) -> None:
+        self.messages: list[dict[str, Any]] = []
+        self.invalid_tokens: set[str] = set()
+
+    def send(self, *, token: str, title: str, body: str, data: dict[str, str]) -> None:
+        if token in self.invalid_tokens:
+            raise InvalidPushToken(token)
+        if token == "fallo-temporal":
+            raise PushError("fallo simulado de FCM")
+        self.messages.append({"token": token, "title": title, "body": body, "data": dict(data)})
 
 
 def material_id() -> uuid.UUID:

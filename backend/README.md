@@ -662,6 +662,17 @@ Estos valores están **pendientes de confirmación con el equipo**. Se implement
 - **Idempotencia:** `completeLesson`, `reviewFlashcard` y `submitQuizAttempt` exigen `Idempotency-Key` y guardan la respuesta; repetir la llave con el mismo cuerpo devuelve el mismo resultado.
 - **Desarrollo sin servicios externos:** con `APP_ENV=development` y marcadores en `MONGODB_URI`/`RABBITMQ_URL`, los almacenes son en memoria y el publicador corre el pipeline en un hilo. El 2026-12-03 se verificó el flujo completo con Gemini real (texto de fotosíntesis → 3 lecciones, 5 tarjetas y 1 cuestionario de 5 preguntas) usando el PostgreSQL de Docker. MongoDB Atlas y CloudAMQP no se pudieron probar en local porque el `.env` conserva los marcadores; queda pendiente configurarlos en Render y repetir la prueba contra los servicios reales.
 
+## Notificaciones push y recordatorios (Fase 7)
+
+- **Operaciones del contrato (4):** `POST /notifications/devices` (`registerDevice`), `DELETE /notifications/devices/{deviceId}` (`unregisterDevice`), `GET /users/me/notification-settings` (`getNotificationSettings`) y `PUT /users/me/notification-settings` (`updateNotificationSettings`). Con esta fase el contrato queda cubierto al 100 % (72 de 72 operaciones).
+- **Dispositivos:** la tabla `devices` guarda `device_id`, `fcm_token`, plataforma, idioma y `last_seen_at`. El token FCM es único: si el mismo teléfono inicia sesión con otra cuenta, la fila se mueve a la cuenta actual para no enviar avisos a quien ya cerró sesión. `DELETE` es un borrado lógico e idempotente: responde `204` aunque el dispositivo ya no exista.
+- **Ajustes:** `notification_settings` guarda los tres interruptores y la hora del recordatorio. Sin fila guardada, `GET` devuelve `studyReminder=true`, `taskDue=true`, `streakAtRisk=true` y `reminderTime=20:00`. El `PUT` no usa `If-Match` (así lo define `api/openapi.yaml` v1.4.0) y, si se omite `reminderTime`, conserva la hora actual.
+- **FCM:** `app/integrations/fcm.py` usa `firebase-admin` y lee la cuenta de servicio de `FCM_SERVICE_ACCOUNT_JSON_PATH`. El JSON nunca se versiona. En desarrollo, sin archivo, se usa un enviador que solo escribe en el log; en producción, sin credenciales, el cron responde `503 SERVICE_UNAVAILABLE`. Los tokens muertos (`UnregisteredError` o `SenderIdMismatchError`) se dan de baja en el acto.
+- **Cron interno:** `POST /api/v1/internal/jobs/reminders` protegido con el encabezado `X-Cron-Token` contra `REMINDER_CRON_TOKEN`. No forma parte del contrato (`include_in_schema=False`) y no aparece en Swagger: es una tarea operativa. Responde `{"usersEvaluated", "notificationsSent", "failures"}`; sin token configurado responde `503` y con un token distinto, `401`. Lo llama `.github/workflows/reminders-cron.yml` cada hora y también despierta el servicio Free de Render.
+- **Reglas de envío (provisionales):** el recordatorio de estudio se envía a partir de `reminderTime` si el usuario no tiene sesiones hoy; las tareas se avisan si hay pendientes con `dueDate` igual al día local y ya pasó `REMINDER_QUIET_FROM_HOUR` (8:00); la racha se avisa si la racha actual es mayor que cero, hoy no hay actividad y ya pasó `REMINDER_STREAK_FROM_HOUR` (18:00). Los horarios evitan avisos de madrugada y el equipo debe confirmarlos.
+- **Sin duplicados:** `notification_deliveries` tiene una clave única por usuario, tipo y fecha local. Aunque el cron corra cada hora, cada aviso se envía como máximo una vez al día. El texto se elige entre español e inglés según el idioma del dispositivo (con español por defecto).
+- **Pruebas:** FCM simulado, registro y baja de dispositivos, valores por defecto, validación, token del cron, tareas del día, recordatorio de estudio, racha en peligro, deduplicación diaria y baja automática de tokens inválidos. No se probó un envío real a un teléfono porque eso requiere la cuenta de servicio de Firebase; queda pendiente para la demo.
+
 ## Variables de entorno
 
 El archivo real `backend/.env` está ignorado por Git. Se versiona `.env.example` con marcadores, sin secretos.
@@ -682,8 +693,10 @@ El archivo real `backend/.env` está ignorado por Git. Se versiona `.env.example
 | `JWT_ACCESS_MINUTES`, `JWT_REFRESH_DAYS` | 3 | Vigencia del access token (15 min) y del refresh (30 días). |
 | `PASSWORD_RESET_MINUTES` | 3 | Vigencia del token de restablecimiento (30 min). |
 | `GOOGLE_WEB_CLIENT_ID` | 3 | Audiencia esperada en los ID tokens de Google. |
-| `SYNC_RUN_MINUTES`, `SYNC_TOKEN_DAYS`, `CURSOR_HOURS`, `IDEMPOTENCY_HOURS` | 4 | Vigencias de sincronización (30 min / 30 días), cursores (24 h) e idempotencia (24 h). Tienen valores por defecto y no son secretos. || `GEMINI_API_KEY`, `GEMINI_MODEL`, `AI_DAILY_LIMIT_PER_USER` | 6 | Generación con IA. |
-| `REMINDER_CRON_TOKEN`, `FCM_SERVICE_ACCOUNT_JSON_PATH` | 7 | Recordatorios opcionales. |
+| `SYNC_RUN_MINUTES`, `SYNC_TOKEN_DAYS`, `CURSOR_HOURS`, `IDEMPOTENCY_HOURS` | 4 | Vigencias de sincronización (30 min / 30 días), cursores (24 h) e idempotencia (24 h). Tienen valores por defecto y no son secretos. |
+| `REMINDER_CRON_TOKEN` | 7 | Token compartido con el workflow de recordatorios; sin él el cron interno queda deshabilitado. |
+| `FCM_SERVICE_ACCOUNT_JSON_PATH` | 7 | Ruta del JSON de la cuenta de servicio de Firebase (fuera del repositorio). |
+| `REMINDER_QUIET_FROM_HOUR`, `REMINDER_STREAK_FROM_HOUR` | 7 | Hora local desde la que se avisan tareas (8) y racha en peligro (18). Valores provisionales. |
 
 En Render, estas variables se configuran en el panel del servicio, nunca en el repositorio.
 
@@ -725,6 +738,25 @@ python -c "import secrets; print(secrets.token_urlsafe(48))"
 8. Variables del panel: `APP_ENV=production`, `APP_BASE_URL=https://<servicio>.onrender.com`, `CORS_ORIGINS=https://<servicio>.onrender.com`, `DATABASE_URL` de Neon, `PYTHON_VERSION=3.12.10`, `JWT_SECRET` (mínimo 32 caracteres aleatorios) y `GOOGLE_WEB_CLIENT_ID`, y en su fase las claves restantes.
 9. Auto deploy: **desde `develop` mientras el proyecto está en desarrollo**. El plan original decía `main`, pero la regla de Git acordada mantiene `main` intacta hasta la entrega final; en la Fase 8 se cambia a `main`.
 
+### Notificaciones push en Render (Fase 7)
+
+1. En Firebase Console, crea el proyecto Android (o usa el de la app; debe ser el mismo que su `google-services.json`, o FCM no reconocerá los tokens), descarga la **cuenta de servicio** y guárdala fuera del repositorio.
+2. En Render, abre el servicio `lumi-api` → **Environment** → **Secret Files** → crea `firebase-service-account.json` con el contenido del JSON. Render lo monta en `/etc/secrets/firebase-service-account.json`.
+3. Añade `FCM_SERVICE_ACCOUNT_JSON_PATH=/etc/secrets/firebase-service-account.json` y `REMINDER_CRON_TOKEN=<token aleatorio>` en las variables del servicio.
+4. En GitHub → **Settings → Secrets and variables → Actions**, crea `LUMI_API_URL=https://lumi-api-e9hw.onrender.com` y `REMINDER_CRON_TOKEN` con el mismo valor.
+5. Guarda los cambios: Render reinicia. El workflow `reminders-cron.yml` corre cada hora; para probarlo sin esperar, usa **Run workflow** en la pestaña Actions.
+
+Comprobación manual del endpoint (sustituye las variables en tu terminal, no las pegues en el repositorio):
+
+```powershell
+$env:API_URL = "https://lumi-api-e9hw.onrender.com"
+$env:REMINDER_CRON_TOKEN = "el-token-configurado"
+Invoke-RestMethod -Method Post -Uri "$env:API_URL/api/v1/internal/jobs/reminders" `
+  -Headers @{ "X-Cron-Token" = $env:REMINDER_CRON_TOKEN }
+```
+
+La respuesta trae `usersEvaluated`, `notificationsSent` y `failures`. `failures` cuenta los tokens que FCM rechazó; esos dispositivos quedan dados de baja.
+
 ### Calentar el servicio
 
 El plan gratuito de Render duerme el servicio tras un periodo de inactividad. Antes de una demo:
@@ -747,6 +779,9 @@ El script reintenta `GET /api/v1/health`, muestra el tiempo de respuesta y el JS
 - **`/docs` no carga:** confirma que `uvicorn` se lanzó desde `backend/`, no desde la raíz.
 - **Swagger sin `/api/v1`:** las rutas se montan con el prefijo; si no aparece, revisa `app.include_router(..., prefix=API_PREFIX)` en `app/main.py`.
 - **El deploy de Render falla en menos de un minuto:** casi siempre falta `DATABASE_URL` en *Environment* o empieza con `postgresql://`; debe ser `postgresql+psycopg://` y terminar en `?sslmode=require`.
+- **El cron responde 401:** el encabezado `X-Cron-Token` no coincide con `REMINDER_CRON_TOKEN` en Render (o falta el secreto en GitHub).
+- **El cron responde 503:** falta `REMINDER_CRON_TOKEN` o `FCM_SERVICE_ACCOUNT_JSON_PATH` en Render, o el archivo de la cuenta de servicio no existe en la ruta indicada.
+- **El cron responde 200 pero `notificationsSent` es 0:** revisa que la app haya registrado el token, que los ajustes del usuario estén activos, que la hora local supere el horario de silencio y que hoy no se haya enviado ya ese mismo aviso.
 
 ## Documentación relacionada
 

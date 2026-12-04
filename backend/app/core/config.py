@@ -65,6 +65,13 @@ class Settings(BaseSettings):
     material_max_text_chars: int = 200_000
     material_max_pending_jobs: int = 5
 
+    # Notificaciones (Fase 7). Los horarios de silencio son provisionales y se
+    # documentan en README; el token compartido activa el cron interno.
+    reminder_cron_token: str = ""
+    fcm_service_account_json_path: str = ""
+    reminder_quiet_from_hour: int = 8
+    reminder_streak_from_hour: int = 18
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _parse_cors_origins(cls, value: object) -> object:

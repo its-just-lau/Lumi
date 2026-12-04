@@ -19,6 +19,7 @@ from app.modules.auth.controllers import router as auth_router
 from app.modules.gamification.controllers import router as gamification_router
 from app.modules.learning.controllers import router as learning_router
 from app.modules.materials.controllers import router as materials_router
+from app.modules.notifications.controllers import router as notifications_router
 from app.modules.store.controllers import router as store_router
 from app.modules.study.controllers import router as study_router
 from app.modules.sync.controllers import router as sync_router
@@ -99,6 +100,7 @@ def create_app() -> FastAPI:
     app.include_router(learning_router, prefix=API_PREFIX)
     app.include_router(gamification_router, prefix=API_PREFIX)
     app.include_router(store_router, prefix=API_PREFIX)
+    app.include_router(notifications_router, prefix=API_PREFIX)
     return app
 
 

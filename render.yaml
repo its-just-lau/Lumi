@@ -9,6 +9,8 @@
 # - JWT_SECRET: al menos 32 caracteres aleatorios (Fase 3). Sin ella el arranque
 #   en producción falla a propósito.
 # - GOOGLE_WEB_CLIENT_ID: ID de cliente Web de Google (Fase 3, opcional para el resto).
+# - REMINDER_CRON_TOKEN: token del cron interno de recordatorios (Fase 7).
+# - FCM_SERVICE_ACCOUNT_JSON_PATH: ruta del Secret File de Firebase (Fase 7).
 #
 # La app Android no usa CORS, pero APP_BASE_URL y CORS_ORIGINS deben apuntar al
 # servicio público para clientes web y para los enlaces de recuperación.

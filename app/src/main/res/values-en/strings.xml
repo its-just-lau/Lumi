@@ -478,4 +478,7 @@
     <string name="retoma_tu_estudio">Pick up your studying</string>
     <string name="repasa_tus_materiales">Review your lessons, flashcards and quizzes.</string>
     <string name="sin_gemas_suficientes">You don\'t have enough gems yet</string>
+
+    <string name="canal_recordatorios_nombre">Reminders</string>
+    <string name="canal_recordatorios_descripcion">Study, task and streak alerts.</string>
 </resources>
