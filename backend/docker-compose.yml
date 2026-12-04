@@ -30,6 +30,11 @@ services:
   api:
     build: .
     container_name: lumi-api
+    # Toma MongoDB, RabbitMQ, Gemini y los límites del .env local si existe.
+    # DATABASE_URL de `environment` manda sobre el .env para usar la base del contenedor.
+    env_file:
+      - path: .env
+        required: false
     environment:
       APP_ENV: development
       DATABASE_URL: postgresql+psycopg://lumi:lumi@db:5432/lumi

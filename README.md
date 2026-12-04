@@ -5,7 +5,7 @@ Lumi es una aplicación Android para organizar el estudio: materias y semestres,
 ## Estado del repositorio
 
 - **App Android:** funcional y en desarrollo activo. No se modifica como parte del plan del backend.
-- **Backend:** Fase 5 implementada, pendiente de PR. Sobre la Fase 4 (núcleo académico con semestres, materias, tareas, subtareas, sesiones de estudio, `ETag`/`If-Match`, paginación por cursor, idempotencia y sincronización incremental) agrega recompensas, billetera, racha, progreso, logros y tienda con gemas. Las 22 operaciones restantes (materiales con IA, aprendizaje y notificaciones) llegan en las fases 6 a 8.
+- **Backend:** Fase 6 implementada, pendiente de PR. Sobre las fases 3 a 5 (autenticación, núcleo académico con sincronización, recompensas, billetera, progreso, logros y tienda) agrega materiales de texto y PDF, procesamiento con RabbitMQ y un worker, generación con Gemini, almacenamiento del contenido en MongoDB/GridFS y las rutas de aprendizaje (temas, lecciones, tarjetas y cuestionarios). Las 4 operaciones restantes (notificaciones y ajustes de usuario) llegan en la Fase 7.
 - **Contrato:** `api/openapi.yaml` es la fuente de verdad. El backend debe cumplirlo y la app lo consume mediante Retrofit.
 
 ## Organización
@@ -103,7 +103,7 @@ Resumen del stack:
 - Python 3.12 + FastAPI + Pydantic v2.
 - PostgreSQL en Neon (SQLAlchemy + Alembic).
 - MongoDB Atlas para contenido generado y archivos.
-- RabbitMQ en CloudAMQP para la cola de procesamiento.
+- RabbitMQ en CloudAMQP para la cola de procesamiento; sin configurar, el API usa almacenes en memoria y procesa en un hilo local solo en desarrollo.
 - Gemini detrás de la interfaz `AiProvider`.
 - Render para el despliegue y GitHub Actions para CI/CD.
 

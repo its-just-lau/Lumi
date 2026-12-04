@@ -18,6 +18,8 @@ class WalletTransactionType(StrEnum):
 
     TASK_REWARD = "task_reward"
     STUDY_REWARD = "study_reward"
+    LESSON_REWARD = "lesson_reward"
+    QUIZ_REWARD = "quiz_reward"
     PURCHASE = "purchase"
     ADMIN_ADJUSTMENT = "admin_adjustment"
     WELCOME_BONUS = "welcome_bonus"
