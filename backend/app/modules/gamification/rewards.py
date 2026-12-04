@@ -16,6 +16,14 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 TASK_XP = 20
 TASK_GEMS = 10
 
+# Recompensa por completar una lección y por aprobar un cuestionario.
+LESSON_XP = 10
+LESSON_GEMS = 5
+QUIZ_PASS_XP = 15
+QUIZ_PASS_GEMS = 5
+QUIZ_PERFECT_XP = 10
+QUIZ_PERFECT_GEMS = 5
+
 # Recompensa de una sesión de estudio, por minuto neto.
 XP_PER_MINUTE = 2
 GEMS_PER_MINUTE = 1
@@ -47,6 +55,18 @@ def session_reward(minutes: int) -> Reward | None:
     if minutes < MIN_SESSION_MINUTES:
         return None
     return Reward(xp=minutes * XP_PER_MINUTE, gems=minutes * GEMS_PER_MINUTE)
+
+
+def lesson_reward() -> Reward:
+    """Premio fijo por completar una lección por primera vez."""
+    return Reward(xp=LESSON_XP, gems=LESSON_GEMS)
+
+
+def quiz_reward(*, perfect: bool) -> Reward:
+    """Premio por aprobar un cuestionario, con bonus si es perfecto."""
+    xp = QUIZ_PASS_XP + (QUIZ_PERFECT_XP if perfect else 0)
+    gems = QUIZ_PASS_GEMS + (QUIZ_PERFECT_GEMS if perfect else 0)
+    return Reward(xp=xp, gems=gems)
 
 
 def level_for(xp: int) -> int:

@@ -15,6 +15,8 @@ from app.modules.gamification.entities import (
     WalletTransaction,
     WalletTransactionType,
 )
+from app.modules.learning.entities import LessonProgress, QuizAttempt
+from app.modules.materials.entities import Material
 from app.modules.study.entities import StudySession
 from app.modules.tasks.entities import Task, TaskStatus
 from app.shared.pagination import Cursor, decode_cursor, encode_cursor
@@ -233,6 +235,43 @@ class ProgressRepository:
                 )
             )
         )
+
+    def materials_count(self, user_id: uuid.UUID) -> int:
+        value = self.session.scalar(
+            select(func.count())
+            .select_from(Material)
+            .where(Material.user_id == user_id, Material.deleted_at.is_(None))
+        )
+        return int(value or 0)
+
+    def completed_lessons(self, user_id: uuid.UUID) -> int:
+        value = self.session.scalar(
+            select(func.count())
+            .select_from(LessonProgress)
+            .where(
+                LessonProgress.user_id == user_id,
+                LessonProgress.completed_at.is_not(None),
+            )
+        )
+        return int(value or 0)
+
+    def passed_quizzes(self, user_id: uuid.UUID) -> int:
+        value = self.session.scalar(
+            select(func.count(func.distinct(QuizAttempt.quiz_id))).where(
+                QuizAttempt.user_id == user_id,
+                QuizAttempt.passed.is_(True),
+            )
+        )
+        return int(value or 0)
+
+    def perfect_quizzes(self, user_id: uuid.UUID) -> int:
+        value = self.session.scalar(
+            select(func.count(func.distinct(QuizAttempt.quiz_id))).where(
+                QuizAttempt.user_id == user_id,
+                QuizAttempt.perfect.is_(True),
+            )
+        )
+        return int(value or 0)
 
 
 class AchievementRepository:

@@ -14,14 +14,24 @@ from __future__ import annotations
 import os
 import uuid
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from alembic import command
 from alembic.config import Config
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from tests.integration.fakes import FakeAiProvider, ImmediatePublisher
 
 from app.core.config import get_settings
 from app.core.database import get_session_factory, reset_engine
+from app.integrations.dependencies import (
+    get_ai_provider,
+    get_blob_store,
+    get_content_store,
+    get_job_publisher,
+)
+from app.integrations.memory import InMemoryBlobStore, InMemoryContentStore
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 PASSWORD = "ClaveSegura123"
@@ -55,6 +65,30 @@ def esquema_migrado(database_url: str) -> str:
     os.environ.pop("DATABASE_URL", None)
     get_settings.cache_clear()
     reset_engine()
+
+
+@pytest.fixture(autouse=True)
+def backends(app: FastAPI, esquema_migrado: str) -> SimpleNamespace:
+    """Reemplaza MongoDB, RabbitMQ y Gemini por dobles en memoria."""
+    blob_store = InMemoryBlobStore()
+    content_store = InMemoryContentStore()
+    ai_provider = FakeAiProvider()
+    publisher = ImmediatePublisher(
+        blob_store=blob_store,
+        content_store=content_store,
+        ai_provider=ai_provider,
+    )
+    app.dependency_overrides[get_blob_store] = lambda: blob_store
+    app.dependency_overrides[get_content_store] = lambda: content_store
+    app.dependency_overrides[get_ai_provider] = lambda: ai_provider
+    app.dependency_overrides[get_job_publisher] = lambda: publisher
+    yield SimpleNamespace(
+        blob_store=blob_store,
+        content_store=content_store,
+        ai_provider=ai_provider,
+        publisher=publisher,
+    )
+    app.dependency_overrides.clear()
 
 
 def _registrar(client: TestClient) -> dict[str, object]:

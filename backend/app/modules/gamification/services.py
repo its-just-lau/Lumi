@@ -20,9 +20,14 @@ from app.modules.gamification.rewards import (
     DAILY_GEMS_CAP,
     DAILY_XP_CAP,
     MIN_SESSION_MINUTES,
+    QUIZ_PERFECT_GEMS,
+    QUIZ_PERFECT_XP,
+    Reward,
     compute_streak,
+    lesson_reward,
     level_for,
     local_date,
+    quiz_reward,
     session_reward,
     task_reward,
     user_zone,
@@ -38,6 +43,7 @@ from app.modules.gamification.schemas import (
     WeeklyDay,
     WeeklyProgress,
 )
+from app.modules.learning.entities import LessonProgress, QuizAttempt
 from app.modules.study.entities import StudySession
 from app.modules.tasks.entities import Task
 from app.modules.users.entities import UserPreference
@@ -269,6 +275,70 @@ class RewardService:
             streak=streak,
         )
 
+    # ----- Aprendizaje -----
+
+    def award_lesson(self, user: User, progress: LessonProgress) -> RewardResultOut:
+        """Premia la primera finalización de una lección."""
+        if progress.rewarded_at is not None:
+            self._evaluate_achievements(user)
+            return self._result(user, status="not_granted", reason="ALREADY_REWARDED")
+
+        reward = lesson_reward()
+        progress.rewarded_at = datetime.now(UTC)
+        self._grant(
+            user,
+            xp=reward.xp,
+            gems=reward.gems,
+            transaction_type=WalletTransactionType.LESSON_REWARD,
+            reference_id=progress.lesson_id,
+        )
+        self._evaluate_achievements(user)
+        return self._result(
+            user,
+            status="confirmed",
+            xp=reward.xp,
+            gems=reward.gems,
+        )
+
+    def award_quiz(
+        self,
+        user: User,
+        attempt: QuizAttempt,
+        *,
+        passed: bool,
+        first_pass: bool,
+        first_perfect: bool,
+    ) -> RewardResultOut:
+        """Premia el primer aprobado y el primer cuestionario perfecto."""
+        if not first_pass and not first_perfect:
+            self._evaluate_achievements(user)
+            reason = "ALREADY_REWARDED" if passed else "NOT_ELIGIBLE"
+            return self._result(user, status="not_granted", reason=reason)
+
+        if first_pass:
+            reward = quiz_reward(perfect=first_perfect)
+            attempt.rewarded_at = datetime.now(UTC)
+            if first_perfect:
+                attempt.perfect_rewarded_at = attempt.rewarded_at
+        else:
+            reward = Reward(xp=QUIZ_PERFECT_XP, gems=QUIZ_PERFECT_GEMS)
+            attempt.perfect_rewarded_at = datetime.now(UTC)
+
+        self._grant(
+            user,
+            xp=reward.xp,
+            gems=reward.gems,
+            transaction_type=WalletTransactionType.QUIZ_REWARD,
+            reference_id=attempt.quiz_id,
+        )
+        self._evaluate_achievements(user)
+        return self._result(
+            user,
+            status="confirmed",
+            xp=reward.xp,
+            gems=reward.gems,
+        )
+
     # ----- Logros -----
 
     def _achievement_current(
@@ -278,6 +348,10 @@ class RewardService:
         completed: int,
         longest: int,
         minutes: int,
+        materials: int = 0,
+        lessons: int = 0,
+        quizzes_passed: int = 0,
+        quizzes_perfect: int = 0,
     ) -> int:
         if code in ("first_task", "tasks_10"):
             return completed
@@ -285,8 +359,27 @@ class RewardService:
             return longest
         if code == "study_60":
             return minutes
-        # Los materiales, lecciones y cuestionarios llegan en la Fase 6.
+        if code == "first_material":
+            return materials
+        if code == "first_lesson":
+            return lessons
+        if code == "quiz_pass":
+            return quizzes_passed
+        if code == "quiz_perfect":
+            return quizzes_perfect
         return 0
+
+    def evaluate(self, user: User) -> None:
+        """Desbloquea logros pendientes (lo llaman otros módulos)."""
+        self._evaluate_achievements(user)
+
+    def _counters(self, user: User) -> dict[str, int]:
+        return {
+            "materials": self.progress.materials_count(user.id),
+            "lessons": self.progress.completed_lessons(user.id),
+            "quizzes_passed": self.progress.passed_quizzes(user.id),
+            "quizzes_perfect": self.progress.perfect_quizzes(user.id),
+        }
 
     def _evaluate_achievements(self, user: User) -> None:
         """Desbloquea los logros que ya cumplen su condición (idempotente)."""
@@ -297,6 +390,7 @@ class RewardService:
         streak = self._recompute_streak(user, persist=False)
         minutes = self.progress.total_study_minutes(user.id)
         completed = self.progress.completed_tasks(user.id)
+        counters = self._counters(user)
         unlocked = self.achievement_repo.unlocked(user.id)
         now = datetime.now(UTC)
 
@@ -308,6 +402,7 @@ class RewardService:
                 completed=completed,
                 longest=streak.longest,
                 minutes=minutes,
+                **counters,
             )
             if current >= achievement.target:
                 self.achievement_repo.save_unlock(user.id, achievement.id, now)
@@ -317,6 +412,7 @@ class RewardService:
         streak = self._recompute_streak(user, persist=False)
         minutes = self.progress.total_study_minutes(user.id)
         completed = self.progress.completed_tasks(user.id)
+        counters = self._counters(user)
         unlocked = self.achievement_repo.unlocked(user.id)
         rows = self.achievement_repo.catalog()
 
@@ -328,6 +424,7 @@ class RewardService:
                 completed=completed,
                 longest=streak.longest,
                 minutes=minutes,
+                **counters,
             )
             items.append(
                 AchievementOut(
@@ -365,7 +462,7 @@ class ProgressService:
             longest_streak=streak.longest,
             level=level_for(xp),
             xp=xp,
-            completed_lessons=0,
+            completed_lessons=self.progress.completed_lessons(user.id),
         )
 
     def weekly(self, user: User) -> WeeklyProgress:
