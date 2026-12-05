@@ -8,6 +8,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import java.time.ZoneId
 
 class LumiApp : Application() {
 
@@ -24,6 +25,8 @@ class LumiApp : Application() {
             container.sessionManager.state.collect { state ->
                 if (state is SessionState.Authenticated) {
                     runCatching { container.pushRegistrar.registerCurrentDevice() }
+                    // El cron interpreta la hora del recordatorio en esta zona.
+                    runCatching { container.userRepository.syncTimeZone(ZoneId.systemDefault().id) }
                 }
             }
         }

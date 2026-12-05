@@ -1,6 +1,6 @@
 # Lumi
 
-Lumi es una aplicación Android para organizar el estudio: materias y semestres, tareas, sesiones de estudio, materiales con contenido generado por IA, progreso, recompensas y una tienda con gemas. El repositorio incluye la app Android y, a partir de la Fase 1 del plan, el backend REST que implementa el contrato `api/openapi.yaml` (v1.4.0).
+Lumi es una aplicación Android para organizar el estudio: materias y semestres, tareas, sesiones de estudio, materiales con contenido generado por IA, progreso, recompensas y una tienda con gemas. El repositorio incluye la app Android y, a partir de la Fase 1 del plan, el backend REST que implementa el contrato `api/openapi.yaml` (v1.5.0).
 
 ## Estado del repositorio
 
@@ -14,7 +14,7 @@ Lumi es una aplicación Android para organizar el estudio: materias y semestres,
 Lumi/
 ├── app/                  # App Android (Kotlin + Jetpack Compose)
 ├── api/
-│   └── openapi.yaml      # Contrato REST v1.4.0
+│   └── openapi.yaml      # Contrato REST v1.5.0
 ├── backend/              # API FastAPI (se implementa por fases)
 ├── docs/                 # Guías de Google, uso de IA y documentación interna
 ├── reportes/             # Reportes de análisis (ignorado por Git)
@@ -109,7 +109,7 @@ Resumen del stack:
 
 ## Contrato y documentación
 
-- `api/openapi.yaml`: contrato REST v1.4.0, con 72 operaciones y 58 esquemas.
+- `api/openapi.yaml`: contrato REST v1.5.0, con 72 operaciones y 58 esquemas.
 - `docs/google-login.md`: configuración de Google Sign-In.
 - `docs/google-calendar.md`: integración con Google Calendar.
 - `docs/uso-de-ia.md`: restricciones del proyecto sobre contenido generado por IA.

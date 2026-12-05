@@ -43,20 +43,22 @@ class NotificationSettingsOut(CamelResponse):
     task_due: bool
     streak_at_risk: bool
     reminder_time: LocalTime | None = None
+    streak_reminder_time: LocalTime | None = None
 
 
 class NotificationSettingsInput(CamelModel):
     """Cuerpo de `PUT /users/me/notification-settings`.
 
-    Los tres interruptores son obligatorios, como en el contrato. `reminderTime`
-    es opcional: si se omite se conserva la hora actual; si la cuenta todavía no
-    tiene ajustes se usa `20:00`.
+    Los tres interruptores son obligatorios, como en el contrato. Las horas son
+    opcionales: si se omiten se conserva la hora actual; si la cuenta todavía no
+    tiene ajustes se usan `20:00` (estudio) y `18:00` (racha).
     """
 
     study_reminder: bool
     task_due: bool
     streak_at_risk: bool
     reminder_time: LocalTime | None = None
+    streak_reminder_time: LocalTime | None = None
 
 
 class ReminderRunResponse(CamelModel):

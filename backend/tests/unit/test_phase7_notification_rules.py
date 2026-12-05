@@ -72,25 +72,37 @@ def test_racha_en_peligro_solo_con_racha_activa_y_sin_estudiar() -> None:
         now_local=_hora(18, 0),
         current_streak=4,
         studied_today=False,
-        from_hour=18,
+        streak_time=time(18, 0),
     )
     assert not should_send_streak_warning(
         now_local=_hora(17, 59),
         current_streak=4,
         studied_today=False,
-        from_hour=18,
+        streak_time=time(18, 0),
+    )
+    assert should_send_streak_warning(
+        now_local=_hora(21, 30),
+        current_streak=4,
+        studied_today=False,
+        streak_time=time(21, 30),
+    )
+    assert not should_send_streak_warning(
+        now_local=_hora(21, 29),
+        current_streak=4,
+        studied_today=False,
+        streak_time=time(21, 30),
     )
     assert not should_send_streak_warning(
         now_local=_hora(19, 0),
         current_streak=0,
         studied_today=False,
-        from_hour=18,
+        streak_time=time(18, 0),
     )
     assert not should_send_streak_warning(
         now_local=_hora(19, 0),
         current_streak=4,
         studied_today=True,
-        from_hour=18,
+        streak_time=time(18, 0),
     )
 
 
@@ -142,9 +154,11 @@ def test_los_ajustes_exigen_los_tres_interruptores() -> None:
             "taskDue": False,
             "streakAtRisk": True,
             "reminderTime": "07:30",
+            "streakReminderTime": "21:45",
         }
     )
     assert payload.reminder_time == time(7, 30)
+    assert payload.streak_reminder_time == time(21, 45)
 
 
 def test_las_respuestas_usan_camel_case_y_hora_corta() -> None:
@@ -153,6 +167,7 @@ def test_las_respuestas_usan_camel_case_y_hora_corta() -> None:
         task_due=False,
         streak_at_risk=True,
         reminder_time=time(20, 0),
+        streak_reminder_time=time(18, 0),
     )
     body = settings.model_dump(mode="json", by_alias=True)
     assert body == {
@@ -160,6 +175,7 @@ def test_las_respuestas_usan_camel_case_y_hora_corta() -> None:
         "taskDue": False,
         "streakAtRisk": True,
         "reminderTime": "20:00",
+        "streakReminderTime": "18:00",
     }
 
     run = ReminderRunResponse(users_evaluated=1, notifications_sent=2, failures=0)

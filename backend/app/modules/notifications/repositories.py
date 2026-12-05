@@ -76,6 +76,7 @@ class SettingsRepository:
         task_due: bool,
         streak_at_risk: bool,
         reminder_time: time,
+        streak_reminder_time: time,
     ) -> NotificationSetting:
         setting = self.get(user_id)
         if setting is None:
@@ -85,6 +86,7 @@ class SettingsRepository:
         setting.task_due = task_due
         setting.streak_at_risk = streak_at_risk
         setting.reminder_time = reminder_time
+        setting.streak_reminder_time = streak_reminder_time
         return setting
 
 

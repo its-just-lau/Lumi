@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, time, timedelta
 from types import SimpleNamespace
 from typing import Any
 from zoneinfo import ZoneInfo
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.core.config import get_settings
@@ -24,15 +25,15 @@ def _configurar_cron(
     *,
     token: str | None = CRON_TOKEN,
     quiet: int = 0,
-    streak: int = 0,
+    dedup: bool = True,
 ) -> None:
-    """Ajusta el token y los horarios de silencio para que la prueba sea determinista."""
+    """Ajusta el token y las reglas para que la prueba sea determinista."""
     if token is None:
         monkeypatch.delenv("REMINDER_CRON_TOKEN", raising=False)
     else:
         monkeypatch.setenv("REMINDER_CRON_TOKEN", token)
     monkeypatch.setenv("REMINDER_QUIET_FROM_HOUR", str(quiet))
-    monkeypatch.setenv("REMINDER_STREAK_FROM_HOUR", str(streak))
+    monkeypatch.setenv("REMINDER_DEDUPLICATION_ENABLED", "true" if dedup else "false")
     get_settings.cache_clear()
 
 
@@ -66,6 +67,7 @@ def _ajustes(
     tasks: bool = True,
     streak: bool = False,
     reminder_time: str = "00:00",
+    streak_time: str = "00:00",
 ) -> None:
     response = client.put(
         SETTINGS_PATH,
@@ -75,6 +77,7 @@ def _ajustes(
             "taskDue": tasks,
             "streakAtRisk": streak,
             "reminderTime": reminder_time,
+            "streakReminderTime": streak_time,
         },
     )
     assert response.status_code == 200, response.text
@@ -101,11 +104,15 @@ def _crear_tarea(client: TestClient, headers: dict[str, str]) -> None:
 
 
 def _crear_sesion(client: TestClient, headers: dict[str, str], *, ayer: bool = False) -> None:
+    """Sesión de 10 minutos dentro del día local (hoy o ayer).
+
+    Se ancla a las 00:05 locales en lugar de restar horas a `now` para que la
+    prueba no se rompa cuando corre cerca de la medianoche.
+    """
     now_local = datetime.now(UTC).astimezone(ZONA)
-    start_local = now_local - timedelta(hours=1)
-    if ayer:
-        start_local = start_local - timedelta(days=1)
-    end_local = start_local + timedelta(minutes=30)
+    day = now_local.date() - timedelta(days=1) if ayer else now_local.date()
+    start_local = datetime.combine(day, time(0, 5), tzinfo=ZONA)
+    end_local = start_local + timedelta(minutes=10)
     response = client.post(
         "/api/v1/study-sessions",
         headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
@@ -154,6 +161,7 @@ def test_dispositivos_y_ajustes_con_valores_por_defecto(
         "taskDue": True,
         "streakAtRisk": True,
         "reminderTime": "20:00",
+        "streakReminderTime": "18:00",
     }
 
     actualizados = client.put(
@@ -164,10 +172,12 @@ def test_dispositivos_y_ajustes_con_valores_por_defecto(
             "taskDue": True,
             "streakAtRisk": False,
             "reminderTime": "07:15",
+            "streakReminderTime": "21:30",
         },
     )
     assert actualizados.status_code == 200, actualizados.text
     assert actualizados.json()["reminderTime"] == "07:15"
+    assert actualizados.json()["streakReminderTime"] == "21:30"
     assert client.get(SETTINGS_PATH, headers=headers).json() == actualizados.json()
 
     # Cada cuenta tiene sus propios ajustes.
@@ -287,10 +297,10 @@ def test_racha_en_peligro_con_actividad_de_ayer(
     backends: SimpleNamespace,
     monkeypatch,
 ) -> None:
-    _configurar_cron(monkeypatch, streak=0)
+    _configurar_cron(monkeypatch)
     headers = usuario["headers"]  # type: ignore[assignment]
     token = _registrar_dispositivo(client, headers)
-    _ajustes(client, headers, study=False, tasks=False, streak=True, reminder_time="00:00")
+    _ajustes(client, headers, study=False, tasks=False, streak=True, streak_time="00:00")
     _crear_sesion(client, headers, ayer=True)
 
     assert _cron(client).status_code == 200
@@ -338,6 +348,59 @@ def test_los_ajustes_silencian_los_avisos(
     token = _registrar_dispositivo(client, headers)
     _ajustes(client, headers, study=False, tasks=False, streak=False)
     _crear_tarea(client, headers)
+
+    assert _cron(client).status_code == 200
+    assert _avisos(backends, token) == []
+
+
+def test_sin_deduplicacion_reenvia_cada_ejecucion(
+    client: TestClient,
+    usuario: dict[str, object],
+    backends: SimpleNamespace,
+    monkeypatch,
+) -> None:
+    """Con la deduplicación desactivada el cron reenvía en cada ejecución."""
+    _configurar_cron(monkeypatch, dedup=False)
+    headers = usuario["headers"]  # type: ignore[assignment]
+    token = _registrar_dispositivo(client, headers)
+    _ajustes(client, headers, study=False, tasks=True, streak=False)
+    _crear_tarea(client, headers)
+
+    primera = _cron(client)
+    assert primera.status_code == 200, primera.text
+    assert len(_avisos(backends, token)) == 1
+
+    segunda = _cron(client)
+    assert segunda.status_code == 200, segunda.text
+    avisos = _avisos(backends, token)
+    assert len(avisos) == 2
+    assert all(aviso["data"]["type"] == "task_due" for aviso in avisos)
+
+
+def test_la_hora_de_racha_es_configurable(
+    client: TestClient,
+    usuario: dict[str, object],
+    backends: SimpleNamespace,
+    monkeypatch,
+) -> None:
+    """Antes de la hora elegida no se envía el aviso de racha."""
+    _configurar_cron(monkeypatch)
+    now_local = datetime.now(UTC).astimezone(ZONA)
+    if now_local.hour >= 23:
+        pytest.skip("No queda una hora futura en el día local")
+    hora_futura = f"{now_local.hour + 1:02d}:00"
+
+    headers = usuario["headers"]  # type: ignore[assignment]
+    token = _registrar_dispositivo(client, headers)
+    _ajustes(
+        client,
+        headers,
+        study=False,
+        tasks=False,
+        streak=True,
+        streak_time=hora_futura,
+    )
+    _crear_sesion(client, headers, ayer=True)
 
     assert _cron(client).status_code == 200
     assert _avisos(backends, token) == []

@@ -18,6 +18,7 @@ import com.lumi.app.core.storage.TokenStorage
 import com.lumi.app.data.repositories.AuthRepository
 import com.lumi.app.data.repositories.GoogleCalendarRepository
 import com.lumi.app.data.repositories.MaterialRepository
+import com.lumi.app.data.repositories.NotificationRepository
 import com.lumi.app.data.repositories.ProgressRepository
 import com.lumi.app.data.repositories.StoreRepository
 import com.lumi.app.data.repositories.StudyRepository
@@ -134,6 +135,11 @@ class AppContainer(context: Context) {
     // Servicio de notificaciones push (FCM)
     val notificationService: NotificationService by lazy {
         retrofit.create(NotificationService::class.java)
+    }
+
+    // Ajustes de notificaciones (interruptores y hora del recordatorio)
+    val notificationRepository: NotificationRepository by lazy {
+        NotificationRepository(notificationService)
     }
 
     // Registrar de notificaciones push: mantiene sincronizado el token FCM con el backend

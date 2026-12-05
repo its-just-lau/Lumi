@@ -61,6 +61,7 @@ class LumiMessagingService : FirebaseMessagingService() {
 
         val notification = NotificationCompat.Builder(this, NotificationChannels.RECORDATORIOS)
             .setSmallIcon(R.drawable.ic_notification)
+            .setColor(ContextCompat.getColor(this, R.color.lumi_notification))
             .setContentTitle(title)
             .setContentText(body)
             .setAutoCancel(true)
