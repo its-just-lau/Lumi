@@ -1,0 +1,39 @@
+# Blueprint de Render para el backend de Lumi (Fase 2, tarea F2-07).
+#
+# En Render: New > Blueprint, conectar el repositorio y aplicar este archivo.
+# El servicio se crea desde `develop` para respetar la regla de Git de no tocar
+# `main` hasta la entrega final. En la Fase 8 se cambia la rama a `main`.
+#
+# Variables que hay que escribir a mano en el panel (no se versionan):
+# - DATABASE_URL: cadena directa de Neon con `postgresql+psycopg://` y sslmode=require.
+# - JWT_SECRET: al menos 32 caracteres aleatorios (Fase 3). Sin ella el arranque
+#   en producción falla a propósito.
+# - GOOGLE_WEB_CLIENT_ID: ID de cliente Web de Google (Fase 3, opcional para el resto).
+# - REMINDER_CRON_TOKEN: token del cron interno de recordatorios (Fase 7).
+# - FCM_SERVICE_ACCOUNT_JSON_PATH: ruta del Secret File de Firebase (Fase 7).
+#
+# La app Android no usa CORS, pero APP_BASE_URL y CORS_ORIGINS deben apuntar al
+# servicio público para clientes web y para los enlaces de recuperación.
+
+services:
+  - type: web
+    name: lumi-api
+    runtime: python
+    plan: free
+    branch: develop
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt && alembic upgrade head
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/v1/health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.10"
+      - key: APP_ENV
+        value: production
+      - key: APP_BASE_URL
+        value: https://lumi-api-e9hw.onrender.com
+      - key: CORS_ORIGINS
+        value: https://lumi-api-e9hw.onrender.com
+      - key: DATABASE_URL
+        sync: false

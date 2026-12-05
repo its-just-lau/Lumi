@@ -18,6 +18,7 @@ import com.lumi.app.core.storage.TokenStorage
 import com.lumi.app.data.repositories.AuthRepository
 import com.lumi.app.data.repositories.GoogleCalendarRepository
 import com.lumi.app.data.repositories.MaterialRepository
+import com.lumi.app.data.repositories.NotificationRepository
 import com.lumi.app.data.repositories.ProgressRepository
 import com.lumi.app.data.repositories.StoreRepository
 import com.lumi.app.data.repositories.StudyRepository
@@ -25,6 +26,9 @@ import com.lumi.app.data.repositories.SubjectRepository
 import com.lumi.app.data.repositories.TaskRepository
 import com.lumi.app.data.repositories.UserRepository
 import retrofit2.Retrofit
+import com.lumi.app.core.notifications.DeviceIdStore
+import com.lumi.app.core.notifications.PushRegistrar
+import com.lumi.app.core.network.NotificationService
 
 /**
  * Crea y comparte las dependencias de la app. Cada funcionalidad nueva agrega aquí
@@ -54,9 +58,9 @@ class AppContainer(context: Context) {
     val retrofit: Retrofit by lazy {
         RetrofitClient.createAuthenticatedRetrofit(sessionManager, authService)
     }
-
+    
     val authRepository: AuthRepository by lazy {
-        AuthRepository(authService, sessionManager, cacheStore)
+        AuthRepository(authService, sessionManager, cacheStore, pushRegistrar)
     }
 
     val subjectService: SubjectService by lazy {
@@ -127,4 +131,20 @@ class AppContainer(context: Context) {
     val userRepository: UserRepository by lazy {
         UserRepository(userService)
     }
+
+    // Servicio de notificaciones push (FCM)
+    val notificationService: NotificationService by lazy {
+        retrofit.create(NotificationService::class.java)
+    }
+
+    // Ajustes de notificaciones (interruptores y hora del recordatorio)
+    val notificationRepository: NotificationRepository by lazy {
+        NotificationRepository(notificationService)
+    }
+
+    // Registrar de notificaciones push: mantiene sincronizado el token FCM con el backend
+    val pushRegistrar: PushRegistrar by lazy {
+        PushRegistrar(notificationService, DeviceIdStore(appContext), appContext)
+    }
+
 }

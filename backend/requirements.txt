@@ -1,0 +1,23 @@
+# Dependencias de ejecución del API.
+# Versiones fijadas para que local, CI y Render usen exactamente lo mismo.
+alembic==1.20.1
+argon2-cffi==25.1.0
+email-validator==2.4.0
+fastapi==0.165.0
+firebase-admin==7.8.0
+google-auth==2.63.2
+# FastAPI 0.165.0 instrumenta con la API de logs de OpenTelemetry anterior a
+# 1.46; con 1.46 o superior el TestClient falla con TypeError en get_logger().
+opentelemetry-api==1.45.2
+pika==1.5.1
+psycopg[binary]==3.3.9
+pydantic==2.14.4
+pydantic-settings==2.16.3
+pymongo==4.20.2
+pypdf==7.2.0
+PyJWT==2.15.1
+python-multipart==0.0.34
+requests==2.34.2
+sqlalchemy==2.0.58
+tzdata==2026.6
+uvicorn[standard]==0.54.0
