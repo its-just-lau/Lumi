@@ -98,8 +98,9 @@ class NotificationSetting(Base, TimestampMixin):
 class NotificationDelivery(Base):
     """Registro de avisos ya enviados para no repetirlos el mismo día local.
 
-    El cron puede ejecutarse cada hora; esta tabla (única por usuario, tipo y
-    fecha local) garantiza un solo aviso de cada tipo al día.
+    El cron puede ejecutarse cada 5 minutos; esta tabla (única por usuario, tipo
+    y fecha local) garantiza un solo aviso de cada tipo al día cuando la
+    deduplicación está activa.
     """
 
     __tablename__ = "notification_deliveries"

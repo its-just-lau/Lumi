@@ -130,7 +130,10 @@
     <string name="si_aun_no_estudias_hoy">Si aún no estudias hoy y tu racha está por reiniciarse.</string>
     <string name="hora_del_recordatorio">Hora del recordatorio</string>
     <string name="hora_del_aviso_de_racha">Hora del aviso de racha</string>
-    <string name="el_aviso_llega_en_la_siguiente">Lumi revisa cada hora: el aviso llega en la siguiente hora en punto.</string>
+    <string name="el_aviso_llega_en_la_siguiente">Lumi revisa cada 5 minutos: el aviso puede llegar hasta 5 minutos después de la hora que elijas.</string>
+    <string name="antes_del_mediodia">a. m.</string>
+    <string name="despues_del_mediodia">p. m.</string>
+    <string name="confirmar_hora">Listo</string>
     <string name="permiso_de_notificaciones">Permiso de notificaciones</string>
     <string name="las_notificaciones_estan_bloqueadas">Las notificaciones están bloqueadas. Sin este permiso no verás los recordatorios de Lumi.</string>
     <string name="permitir_notificaciones">Permitir notificaciones</string>
