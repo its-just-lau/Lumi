@@ -71,7 +71,7 @@ class Device(Base, TimestampMixin, SoftDeleteMixin):
 
 
 class NotificationSetting(Base, TimestampMixin):
-    """Interruptores y hora del recordatorio de estudio de una cuenta."""
+    """Interruptores y horas de los recordatorios de una cuenta."""
 
     __tablename__ = "notification_settings"
 
@@ -89,6 +89,9 @@ class NotificationSetting(Base, TimestampMixin):
     )
     reminder_time: Mapped[time] = mapped_column(
         Time, nullable=False, default=time(20, 0), server_default=text("'20:00:00'")
+    )
+    streak_reminder_time: Mapped[time] = mapped_column(
+        Time, nullable=False, default=time(18, 0), server_default=text("'18:00:00'")
     )
 
 

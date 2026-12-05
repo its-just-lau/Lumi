@@ -88,7 +88,10 @@ def unregister_device(
     "/users/me/notification-settings",
     response_model=NotificationSettingsOut,
     summary="Consultar ajustes de notificaciones",
-    description="Sin fila guardada devuelve los valores por defecto (todo activo, 20:00).",
+    description=(
+        "Sin fila guardada devuelve los valores por defecto: todo activo, "
+        "estudio 20:00 y racha 18:00."
+    ),
     operation_id="getNotificationSettings",
 )
 def get_notification_settings(
@@ -103,8 +106,9 @@ def get_notification_settings(
     response_model=NotificationSettingsOut,
     summary="Actualizar ajustes de notificaciones",
     description=(
-        "Sin `If-Match`, como define `api/openapi.yaml` v1.4.0. `reminderTime` es "
-        "opcional; si se omite se conserva la hora actual."
+        "Sin `If-Match`, como define `api/openapi.yaml` v1.5.0. `reminderTime` y "
+        "`streakReminderTime` son opcionales; si se omiten se conservan las horas "
+        "actuales."
     ),
     operation_id="updateNotificationSettings",
 )

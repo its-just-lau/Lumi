@@ -31,7 +31,7 @@ from app.workers.consumer import start_consumer, stop_consumer
 API_PREFIX = "/api/v1"
 API_TITLE = "Lumi API"
 API_DESCRIPTION = (
-    "API REST de Lumi. Implementa el contrato `api/openapi.yaml` (v1.4.0) bajo el "
+    "API REST de Lumi. Implementa el contrato `api/openapi.yaml` (v1.5.0) bajo el "
     "prefijo `/api/v1`. Esta especificación se genera desde el código: úsala junto "
     "con `backend/scripts/diff_openapi.py` para detectar desviaciones."
 )

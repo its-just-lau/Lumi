@@ -24,6 +24,7 @@ from app.modules.notifications.repositories import (
 )
 from app.modules.notifications.rules import (
     DEFAULT_REMINDER_TIME,
+    DEFAULT_STREAK_TIME,
     message_for,
     should_send_streak_warning,
     should_send_study_reminder,
@@ -50,12 +51,14 @@ def _settings_out(
     task_due: bool,
     streak_at_risk: bool,
     reminder_time: time,
+    streak_reminder_time: time,
 ) -> NotificationSettingsOut:
     return NotificationSettingsOut(
         study_reminder=study_reminder,
         task_due=task_due,
         streak_at_risk=streak_at_risk,
         reminder_time=reminder_time,
+        streak_reminder_time=streak_reminder_time,
     )
 
 
@@ -129,12 +132,19 @@ class NotificationService:
     def get_settings(self, user: User) -> NotificationSettingsOut:
         setting = self.settings.get(user.id)
         if setting is None:
-            return _settings_out(True, True, True, DEFAULT_REMINDER_TIME)
+            return _settings_out(
+                True,
+                True,
+                True,
+                DEFAULT_REMINDER_TIME,
+                DEFAULT_STREAK_TIME,
+            )
         return _settings_out(
             setting.study_reminder,
             setting.task_due,
             setting.streak_at_risk,
             setting.reminder_time or DEFAULT_REMINDER_TIME,
+            setting.streak_reminder_time or DEFAULT_STREAK_TIME,
         )
 
     def update_settings(
@@ -148,12 +158,18 @@ class NotificationService:
             or (current.reminder_time if current is not None else None)
             or DEFAULT_REMINDER_TIME
         )
+        streak_reminder_time = (
+            payload.streak_reminder_time
+            or (current.streak_reminder_time if current is not None else None)
+            or DEFAULT_STREAK_TIME
+        )
         setting = self.settings.upsert(
             user.id,
             study_reminder=payload.study_reminder,
             task_due=payload.task_due,
             streak_at_risk=payload.streak_at_risk,
             reminder_time=reminder_time,
+            streak_reminder_time=streak_reminder_time,
         )
         self.session.commit()
         return _settings_out(
@@ -161,6 +177,7 @@ class NotificationService:
             setting.task_due,
             setting.streak_at_risk,
             setting.reminder_time,
+            setting.streak_reminder_time,
         )
 
     # ----- Cron de recordatorios -----
@@ -168,8 +185,10 @@ class NotificationService:
     def run_reminders(self, *, now: datetime | None = None) -> ReminderRunResult:
         """Evalúa a los usuarios con dispositivos y envía lo que corresponda.
 
-        El cron puede ejecutarse cada hora: la tabla `notification_deliveries`
-        evita repetir el mismo tipo de aviso el mismo día local.
+        El cron puede ejecutarse cada hora. Con
+        `REMINDER_DEDUPLICATION_ENABLED=true`, la tabla
+        `notification_deliveries` evita repetir el mismo tipo de aviso el mismo
+        día local; con `false` se reenvía cada ejecución, para pruebas.
         """
         if self.push_sender is None:  # pragma: no cover - el cron siempre lo inyecta
             raise RuntimeError("El cron de recordatorios necesita un PushSender")
@@ -177,6 +196,7 @@ class NotificationService:
         config = get_settings()
         instant = now or datetime.now(UTC)
         users = self.devices.users_with_devices()
+        dedup_enabled = config.reminder_deduplication_enabled
         sent = 0
         failures = 0
 
@@ -200,6 +220,11 @@ class NotificationService:
                 if setting is not None and setting.reminder_time is not None
                 else DEFAULT_REMINDER_TIME
             )
+            streak_time = (
+                setting.streak_reminder_time
+                if setting is not None and setting.streak_reminder_time is not None
+                else DEFAULT_STREAK_TIME
+            )
 
             studied_today = self.reminders.has_study_session(user.id, start=start, end=end)
             pending_today = self.reminders.pending_tasks_due(user.id, today) if task_enabled else 0
@@ -217,11 +242,7 @@ class NotificationService:
                 quiet_from_hour=config.reminder_quiet_from_hour,
             ):
                 candidates.append((NotificationKind.TASK_DUE, pending_today))
-            if (
-                streak_enabled
-                and not studied_today
-                and now_local.hour >= config.reminder_streak_from_hour
-            ):
+            if streak_enabled and not studied_today:
                 current_streak, _ = compute_streak(
                     self.reminders.active_study_dates(user.id),
                     today,
@@ -230,12 +251,13 @@ class NotificationService:
                     now_local=now_local,
                     current_streak=current_streak,
                     studied_today=studied_today,
-                    from_hour=config.reminder_streak_from_hour,
+                    streak_time=streak_time,
                 ):
                     candidates.append((NotificationKind.STREAK_AT_RISK, 0))
 
             for kind, task_count in candidates:
-                if self.deliveries.already_sent(user.id, kind, today):
+                already_sent = self.deliveries.already_sent(user.id, kind, today)
+                if dedup_enabled and already_sent:
                     continue
                 devices = [device for device in devices if device.deleted_at is None]
                 if not devices:
@@ -250,13 +272,17 @@ class NotificationService:
                 )
                 failures += delivered[1]
                 if delivered[0] > 0:
-                    self.deliveries.record(
-                        user.id,
-                        kind,
-                        today,
-                        devices_sent=delivered[0],
-                        sent_at=instant,
-                    )
+                    # Con la deduplicación desactivada se reenvía cada hora, pero
+                    # se registra una sola fila por tipo y día para no violar la
+                    # clave única.
+                    if not already_sent:
+                        self.deliveries.record(
+                            user.id,
+                            kind,
+                            today,
+                            devices_sent=delivered[0],
+                            sent_at=instant,
+                        )
                     sent += 1
 
         self.session.commit()

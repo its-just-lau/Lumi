@@ -1,12 +1,13 @@
 """Reglas de envío y textos de los recordatorios.
 
-Los horarios son **provisionales** hasta confirmarlos con el equipo y quedan
-documentados en `backend/README.md`:
+Los horarios son configurables por usuario y quedan documentados en
+`backend/README.md`:
 
 - El recordatorio de estudio se envía a partir de la hora elegida por el usuario.
 - Las tareas y la racha no se avisan de madrugada: desde `REMINDER_QUIET_FROM_HOUR`
-  (8:00) y desde `REMINDER_STREAK_FROM_HOUR` (18:00), respectivamente.
-- Cada tipo se envía como máximo una vez por día local y usuario.
+  (8:00) y desde la hora de racha elegida (18:00 por defecto), respectivamente.
+- Cada tipo se envía como máximo una vez por día local y usuario, salvo que
+  `REMINDER_DEDUPLICATION_ENABLED` esté en `false` (solo para pruebas).
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ from datetime import datetime, time
 from app.modules.notifications.entities import NotificationKind
 
 DEFAULT_REMINDER_TIME = time(20, 0)
+DEFAULT_STREAK_TIME = time(18, 0)
 DEFAULT_LOCALE = "es"
 
 MESSAGES: dict[str, dict[NotificationKind, tuple[str, str]]] = {
@@ -78,10 +80,13 @@ def should_send_streak_warning(
     now_local: datetime,
     current_streak: int,
     studied_today: bool,
-    from_hour: int,
+    streak_time: time,
 ) -> bool:
     """Avisa de una racha activa que se pierde si hoy no hay actividad."""
-    return current_streak > 0 and not studied_today and now_local.hour >= from_hour
+    if current_streak <= 0 or studied_today:
+        return False
+    current = now_local.time().replace(tzinfo=None)
+    return current >= streak_time.replace(tzinfo=None)
 
 
 def localized(locale: str | None) -> str:

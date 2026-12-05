@@ -83,7 +83,7 @@ def get_preferences(user: CurrentUser, session: SessionDep) -> PreferencesRespon
     response_model=PreferencesResponse,
     summary="Actualizar preferencias",
     description=(
-        "Sin `If-Match`, como define `api/openapi.yaml` v1.4.0. Los campos omitidos "
+        "Sin `If-Match`, como define `api/openapi.yaml` v1.5.0. Los campos omitidos "
         "conservan su valor actual."
     ),
     operation_id="updatePreferences",
