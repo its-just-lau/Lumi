@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.lumi.app.core.navigation.AppNavigation
+import com.lumi.app.core.notifications.PedirPermisoNotificaciones
 import com.lumi.app.ui.theme.LumiTheme
 
 class MainActivity : ComponentActivity() {
@@ -16,6 +17,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             LumiTheme {
+                PedirPermisoNotificaciones(LumiApp.container.sessionManager)
                 AppNavigation()
             }
         }

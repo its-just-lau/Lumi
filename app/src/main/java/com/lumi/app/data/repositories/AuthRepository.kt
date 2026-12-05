@@ -1,6 +1,7 @@
 package com.lumi.app.data.repositories
 
 import com.lumi.app.core.network.AuthService
+import com.lumi.app.core.notifications.PushRegistrar
 import com.lumi.app.core.storage.SessionManager
 import com.lumi.app.core.storage.db.CacheStore
 import com.lumi.app.data.models.AuthResponse
@@ -16,8 +17,10 @@ import retrofit2.HttpException
 class AuthRepository(
     private val authService: AuthService,
     private val sessionManager: SessionManager,
-    private val cache: CacheStore? = null
-) {
+    private val cache: CacheStore? = null,
+    private val pushRegistrar: PushRegistrar? = null
+)
+{
 
     suspend fun register(
         data: RegisterData
@@ -62,6 +65,16 @@ class AuthRepository(
                 throw exception
             } catch (exception: Exception) {
                 // Sin conexión o token ya revocado: igual se cierra localmente.
+            }
+        }
+
+        if (pushRegistrar != null) {
+            try {
+                pushRegistrar.unregisterCurrentDevice()
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                // Sin red: el backend moverá el token en el próximo login.
             }
         }
 

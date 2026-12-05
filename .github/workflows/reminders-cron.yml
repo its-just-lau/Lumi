@@ -1,0 +1,42 @@
+# Cron de recordatorios de Lumi (Fase 7, tarea F7-04).
+#
+# GitHub Actions llama al endpoint interno cada hora. El servicio de Render en
+# plan Free se duerme; esta petición también sirve para despertarlo.
+#
+# Secretos necesarios en el repositorio (Settings > Secrets and variables >
+# Actions):
+# - LUMI_API_URL: base pública del API, por ejemplo https://lumi-api-e9hw.onrender.com
+# - REMINDER_CRON_TOKEN: el mismo valor que REMINDER_CRON_TOKEN en Render.
+#
+# No se versiona ningún token. El endpoint responde 401 si el encabezado no
+# coincide y 503 si el servidor no tiene REMINDER_CRON_TOKEN configurado.
+
+name: Recordatorios
+
+on:
+  schedule:
+    - cron: "0 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  reminders:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Enviar recordatorios
+        env:
+          API_URL: ${{ secrets.LUMI_API_URL }}
+          REMINDER_CRON_TOKEN: ${{ secrets.REMINDER_CRON_TOKEN }}
+        run: |
+          if [ -z "$API_URL" ] || [ -z "$REMINDER_CRON_TOKEN" ]; then
+            echo "Faltan los secretos LUMI_API_URL o REMINDER_CRON_TOKEN." >&2
+            exit 1
+          fi
+          curl --fail-with-body --silent --show-error \
+            --max-time 120 \
+            --retry 2 --retry-delay 15 --retry-all-errors \
+            --request POST "$API_URL/api/v1/internal/jobs/reminders" \
+            --header "X-Cron-Token: $REMINDER_CRON_TOKEN"

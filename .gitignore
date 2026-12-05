@@ -10,7 +10,8 @@ local.properties
 credentials*.json
 service-account*.json
 *firebase-adminsdk*.json
-google-services.json
+# google-services.json sí se versiona: son identificadores públicos del proyecto
+# Firebase y el plugin de Gradle lo necesita para compilar (también en CI).
 
 # Markdown: solo README se versiona (y docs/ia por excepción)
 *.md

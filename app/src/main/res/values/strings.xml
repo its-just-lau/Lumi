@@ -478,4 +478,7 @@
     <string name="retoma_tu_estudio">Retoma tu estudio</string>
     <string name="repasa_tus_materiales">Repasa tus lecciones, tarjetas y cuestionarios.</string>
     <string name="sin_gemas_suficientes">Aún no te alcanzan las gemas</string>
+
+    <string name="canal_recordatorios_nombre">Recordatorios</string>
+    <string name="canal_recordatorios_descripcion">Avisos de estudio, tareas y racha.</string>
 </resources>

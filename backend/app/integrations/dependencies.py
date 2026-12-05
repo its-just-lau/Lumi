@@ -8,10 +8,12 @@ de producción; en producción esas rutas responden `503 SERVICE_UNAVAILABLE`.
 from __future__ import annotations
 
 import threading
+from pathlib import Path
 
 from app.core.config import get_settings
 from app.core.errors import ApiError
 from app.integrations.ai import AiProvider, GeminiProvider
+from app.integrations.fcm import FirebasePushSender, LoggingPushSender, PushSender
 from app.integrations.interfaces import BlobStore, ContentStore
 from app.integrations.memory import InMemoryBlobStore, InMemoryContentStore
 from app.integrations.mongodb import MongoBlobStore, MongoContentStore
@@ -23,6 +25,7 @@ _blob_store: BlobStore | None = None
 _content_store: ContentStore | None = None
 _publisher: JobPublisher | None = None
 _ai_provider: AiProvider | None = None
+_push_sender: PushSender | None = None
 
 
 def _configured(value: str) -> bool:
@@ -93,9 +96,30 @@ def get_ai_provider() -> AiProvider:
         return _ai_provider
 
 
+def get_push_sender() -> PushSender:
+    """Enviador de notificaciones push (FCM en producción).
+
+    La cuenta de servicio se monta como archivo (en Render, un *Secret File*) y
+    se indica con `FCM_SERVICE_ACCOUNT_JSON_PATH`. En desarrollo, sin archivo, se
+    usa un enviador que solo registra en el log; en producción se responde 503.
+    """
+    global _push_sender
+    with _lock:
+        if _push_sender is None:
+            settings = get_settings()
+            path = settings.fcm_service_account_json_path.strip()
+            if path and Path(path).is_file():
+                _push_sender = FirebasePushSender(path)
+            elif settings.app_env == "production":
+                raise _unavailable_service()
+            else:
+                _push_sender = LoggingPushSender()
+        return _push_sender
+
+
 def reset_integrations() -> None:
     """Cierra conexiones y olvida singletons (pruebas y apagado)."""
-    global _blob_store, _content_store, _publisher, _ai_provider
+    global _blob_store, _content_store, _publisher, _ai_provider, _push_sender
     with _lock:
         from app.integrations.mongodb import reset_client
 
@@ -106,3 +130,4 @@ def reset_integrations() -> None:
         _content_store = None
         _publisher = None
         _ai_provider = None
+        _push_sender = None

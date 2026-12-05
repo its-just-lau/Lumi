@@ -4,6 +4,9 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
+
+    // Add the Google services Gradle plugin
+    alias(libs.plugins.google.services)
 }
 
 // URL base del API. Se lee de local.properties (que no se sube a Git) para que cada
@@ -113,4 +116,11 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
+
+    // Firebase Cloud Messaging (notificaciones push)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
+
+    // Permite esperar el Task<String> del token FCM como corrutina (.await())
+    implementation(libs.kotlinx.coroutines.play.services)
 }

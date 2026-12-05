@@ -21,7 +21,7 @@ from alembic import command
 from alembic.config import Config
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from tests.integration.fakes import FakeAiProvider, ImmediatePublisher
+from tests.integration.fakes import FakeAiProvider, FakePushSender, ImmediatePublisher
 
 from app.core.config import get_settings
 from app.core.database import get_session_factory, reset_engine
@@ -30,6 +30,7 @@ from app.integrations.dependencies import (
     get_blob_store,
     get_content_store,
     get_job_publisher,
+    get_push_sender,
 )
 from app.integrations.memory import InMemoryBlobStore, InMemoryContentStore
 
@@ -73,6 +74,7 @@ def backends(app: FastAPI, esquema_migrado: str) -> SimpleNamespace:
     blob_store = InMemoryBlobStore()
     content_store = InMemoryContentStore()
     ai_provider = FakeAiProvider()
+    push_sender = FakePushSender()
     publisher = ImmediatePublisher(
         blob_store=blob_store,
         content_store=content_store,
@@ -82,11 +84,13 @@ def backends(app: FastAPI, esquema_migrado: str) -> SimpleNamespace:
     app.dependency_overrides[get_content_store] = lambda: content_store
     app.dependency_overrides[get_ai_provider] = lambda: ai_provider
     app.dependency_overrides[get_job_publisher] = lambda: publisher
+    app.dependency_overrides[get_push_sender] = lambda: push_sender
     yield SimpleNamespace(
         blob_store=blob_store,
         content_store=content_store,
         ai_provider=ai_provider,
         publisher=publisher,
+        push_sender=push_sender,
     )
     app.dependency_overrides.clear()
 
