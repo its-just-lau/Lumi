@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from datetime import date, datetime, time
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.modules.auth.entities import User
@@ -122,6 +122,28 @@ class DeliveryRepository:
                 local_date=day,
                 devices_sent=devices_sent,
                 sent_at=sent_at,
+            )
+        )
+
+    def forget_day(
+        self,
+        user_id: uuid.UUID,
+        kinds: list[NotificationKind],
+        day: date,
+    ) -> None:
+        """Borra el registro de envío del día para los tipos indicados.
+
+        Se usa cuando el usuario cambia la hora de un aviso: con la
+        deduplicación activa, ese aviso debe poder volver a salir a la hora
+        nueva aunque ya se hubiera enviado hoy.
+        """
+        if not kinds:
+            return
+        self.session.execute(
+            delete(NotificationDelivery).where(
+                NotificationDelivery.user_id == user_id,
+                NotificationDelivery.kind.in_(kinds),
+                NotificationDelivery.local_date == day,
             )
         )
 

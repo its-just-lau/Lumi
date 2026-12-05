@@ -8,6 +8,7 @@ import com.lumi.app.data.models.NotificationSettings
 import com.lumi.app.data.repositories.NotificationRepository
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,6 +24,10 @@ val HORA_RACHA_POR_DEFECTO: LocalTime = LocalTime.of(18, 0)
 
 /** Formato `HH:mm` que exige el contrato para las horas. */
 val FORMATO_HORA_RECORDATORIO: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+
+/** Formato de 12 horas que se muestra en pantalla; el contrato sigue usando `HH:mm`. */
+val FORMATO_HORA_VISIBLE: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault())
 
 data class NotificationsUiState(
     val loading: Boolean = true,

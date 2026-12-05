@@ -377,6 +377,38 @@ def test_sin_deduplicacion_reenvia_cada_ejecucion(
     assert all(aviso["data"]["type"] == "task_due" for aviso in avisos)
 
 
+def test_cambiar_la_hora_vuelve_a_avisar_el_mismo_dia(
+    client: TestClient,
+    usuario: dict[str, object],
+    backends: SimpleNamespace,
+    monkeypatch,
+) -> None:
+    """Con deduplicación activa, una hora nueva permite un aviso nuevo."""
+    _configurar_cron(monkeypatch)
+    headers = usuario["headers"]  # type: ignore[assignment]
+    token = _registrar_dispositivo(client, headers)
+    _ajustes(client, headers, study=True, tasks=False, streak=False, reminder_time="00:00")
+
+    assert _cron(client).status_code == 200
+    assert len(_avisos(backends, token)) == 1
+
+    # Repetir el cron sin tocar la hora no duplica el aviso del día.
+    assert _cron(client).status_code == 200
+    assert len(_avisos(backends, token)) == 1
+
+    # Guardar de nuevo los mismos ajustes tampoco lo reabre.
+    _ajustes(client, headers, study=True, tasks=False, streak=False, reminder_time="00:00")
+    assert _cron(client).status_code == 200
+    assert len(_avisos(backends, token)) == 1
+
+    # Al cambiar la hora, el aviso de hoy vuelve a salir a la hora nueva.
+    _ajustes(client, headers, study=True, tasks=False, streak=False, reminder_time="00:05")
+    assert _cron(client).status_code == 200
+    avisos = _avisos(backends, token)
+    assert len(avisos) == 2
+    assert avisos[1]["data"]["type"] == "study_reminder"
+
+
 def test_la_hora_de_racha_es_configurable(
     client: TestClient,
     usuario: dict[str, object],

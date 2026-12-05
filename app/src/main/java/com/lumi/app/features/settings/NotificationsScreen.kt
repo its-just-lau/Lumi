@@ -1,10 +1,8 @@
 package com.lumi.app.features.settings
 
 import android.Manifest
-import android.app.TimePickerDialog
 import android.content.Context
 import android.os.Build
-import android.text.format.DateFormat
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -39,13 +37,13 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.lumi.app.LumiApp
 import com.lumi.app.R
 import com.lumi.app.core.components.LumiButton
+import com.lumi.app.core.components.LumiTimePickerDialog
 import com.lumi.app.core.notifications.NotificationPrefs
 import com.lumi.app.core.notifications.intentAjustesNotificaciones
 import com.lumi.app.core.notifications.notificacionesPermitidas
 import com.lumi.app.mascot.LumiAnimations
 import com.lumi.app.mascot.MascotImage
 import com.lumi.app.ui.theme.LumiColors
-import java.time.LocalTime
 
 /**
  * Ajustes de notificaciones conectados al backend.
@@ -78,6 +76,9 @@ fun NotificationsScreen(onBack: () -> Unit) {
     var permisoPedido by remember {
         mutableStateOf(prefs.getBoolean(NotificationPrefs.KEY_PERMISO_PEDIDO, false))
     }
+
+    // Qué hora se está editando; el diálogo se dibuja al final de la pantalla.
+    var editandoHora by remember { mutableStateOf<AvisoConHora?>(null) }
 
     val pedirPermiso = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -176,19 +177,9 @@ fun NotificationsScreen(onBack: () -> Unit) {
                     if (state.studyReminder) {
                         NotificationTimeRow(
                             title = stringResource(R.string.hora_del_recordatorio),
-                            value = state.reminderTime.format(FORMATO_HORA_RECORDATORIO),
+                            value = state.reminderTime.format(FORMATO_HORA_VISIBLE),
                             enabled = !state.saving,
-                            onClick = {
-                                TimePickerDialog(
-                                    context,
-                                    { _, hour, minute ->
-                                        viewModel.setReminderTime(LocalTime.of(hour, minute))
-                                    },
-                                    state.reminderTime.hour,
-                                    state.reminderTime.minute,
-                                    DateFormat.is24HourFormat(context)
-                                ).show()
-                            }
+                            onClick = { editandoHora = AvisoConHora.ESTUDIO }
                         )
                     }
                     NotificationSwitchRow(
@@ -210,19 +201,9 @@ fun NotificationsScreen(onBack: () -> Unit) {
                     if (state.streakAtRisk) {
                         NotificationTimeRow(
                             title = stringResource(R.string.hora_del_aviso_de_racha),
-                            value = state.streakReminderTime.format(FORMATO_HORA_RECORDATORIO),
+                            value = state.streakReminderTime.format(FORMATO_HORA_VISIBLE),
                             enabled = !state.saving,
-                            onClick = {
-                                TimePickerDialog(
-                                    context,
-                                    { _, hour, minute ->
-                                        viewModel.setStreakReminderTime(LocalTime.of(hour, minute))
-                                    },
-                                    state.streakReminderTime.hour,
-                                    state.streakReminderTime.minute,
-                                    DateFormat.is24HourFormat(context)
-                                ).show()
-                            },
+                            onClick = { editandoHora = AvisoConHora.RACHA },
                             showDivider = false
                         )
                     }
@@ -238,6 +219,30 @@ fun NotificationsScreen(onBack: () -> Unit) {
                     )
                 }
             }
+        }
+
+        when (editandoHora) {
+            AvisoConHora.ESTUDIO -> LumiTimePickerDialog(
+                title = stringResource(R.string.hora_del_recordatorio),
+                initial = state.reminderTime,
+                onDismiss = { editandoHora = null },
+                onConfirm = { hora ->
+                    editandoHora = null
+                    viewModel.setReminderTime(hora)
+                }
+            )
+
+            AvisoConHora.RACHA -> LumiTimePickerDialog(
+                title = stringResource(R.string.hora_del_aviso_de_racha),
+                initial = state.streakReminderTime,
+                onDismiss = { editandoHora = null },
+                onConfirm = { hora ->
+                    editandoHora = null
+                    viewModel.setStreakReminderTime(hora)
+                }
+            )
+
+            null -> Unit
         }
 
         Text(
@@ -337,3 +342,6 @@ private fun NotificationTimeRow(
         }
     }
 }
+
+/** Aviso cuya hora se está editando en el diálogo. */
+private enum class AvisoConHora { ESTUDIO, RACHA }

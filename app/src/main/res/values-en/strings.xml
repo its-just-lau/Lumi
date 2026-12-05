@@ -130,7 +130,10 @@
     <string name="si_aun_no_estudias_hoy">If you haven\'t studied today and your streak is about to reset.</string>
     <string name="hora_del_recordatorio">Reminder time</string>
     <string name="hora_del_aviso_de_racha">Streak reminder time</string>
-    <string name="el_aviso_llega_en_la_siguiente">Lumi checks every hour: the alert arrives at the next full hour.</string>
+    <string name="el_aviso_llega_en_la_siguiente">Lumi checks every 5 minutes: the alert may arrive up to 5 minutes after the time you pick.</string>
+    <string name="antes_del_mediodia">AM</string>
+    <string name="despues_del_mediodia">PM</string>
+    <string name="confirmar_hora">Done</string>
     <string name="permiso_de_notificaciones">Notification permission</string>
     <string name="las_notificaciones_estan_bloqueadas">Notifications are blocked. Without this permission you won\'t see Lumi reminders.</string>
     <string name="permitir_notificaciones">Allow notifications</string>
