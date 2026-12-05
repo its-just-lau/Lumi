@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "867609454391",
+    "project_id": "lumi-4b053",
+    "storage_bucket": "lumi-4b053.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:867609454391:android:958dc60caa9f37a6ecdcb2",
+        "android_client_info": {
+          "package_name": "com.lumi.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDjZUvaMCiNzytlZF1MakJU6Ba0Y6yED78"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
