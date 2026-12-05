@@ -163,6 +163,10 @@ class NotificationService:
             or (current.streak_reminder_time if current is not None else None)
             or DEFAULT_STREAK_TIME
         )
+        previous_reminder_time = current.reminder_time if current is not None else None
+        previous_streak_reminder_time = (
+            current.streak_reminder_time if current is not None else None
+        )
         setting = self.settings.upsert(
             user.id,
             study_reminder=payload.study_reminder,
@@ -171,6 +175,19 @@ class NotificationService:
             reminder_time=reminder_time,
             streak_reminder_time=streak_reminder_time,
         )
+
+        # Si cambia una hora, se olvida el envío de hoy de ese tipo: con la
+        # deduplicación activa el usuario debe volver a recibir el aviso a la
+        # hora nueva aunque ya lo hubiera recibido antes.
+        changed: list[NotificationKind] = []
+        if previous_reminder_time != setting.reminder_time:
+            changed.append(NotificationKind.STUDY_REMINDER)
+        if previous_streak_reminder_time != setting.streak_reminder_time:
+            changed.append(NotificationKind.STREAK_AT_RISK)
+        if changed:
+            hoy = datetime.now(UTC).astimezone(user_zone(user.time_zone)).date()
+            self.deliveries.forget_day(user.id, changed, hoy)
+
         self.session.commit()
         return _settings_out(
             setting.study_reminder,
@@ -185,7 +202,7 @@ class NotificationService:
     def run_reminders(self, *, now: datetime | None = None) -> ReminderRunResult:
         """Evalúa a los usuarios con dispositivos y envía lo que corresponda.
 
-        El cron puede ejecutarse cada hora. Con
+        El cron puede ejecutarse cada 5 minutos. Con
         `REMINDER_DEDUPLICATION_ENABLED=true`, la tabla
         `notification_deliveries` evita repetir el mismo tipo de aviso el mismo
         día local; con `false` se reenvía cada ejecución, para pruebas.
@@ -272,7 +289,7 @@ class NotificationService:
                 )
                 failures += delivered[1]
                 if delivered[0] > 0:
-                    # Con la deduplicación desactivada se reenvía cada hora, pero
+                    # Con la deduplicación desactivada se reenvía en cada pasada,
                     # se registra una sola fila por tipo y día para no violar la
                     # clave única.
                     if not already_sent:
@@ -319,7 +336,7 @@ class NotificationService:
                     data={"type": kind.value, "date": today.isoformat()},
                 )
             except InvalidPushToken:
-                # El token murió: se da de baja para no reintentar cada hora.
+                # El token murió: se da de baja para no reintentar cada pasada.
                 device.deleted_at = now
                 failures += 1
             except PushError:

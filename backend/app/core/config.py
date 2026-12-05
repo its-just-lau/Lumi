@@ -66,12 +66,14 @@ class Settings(BaseSettings):
     material_max_pending_jobs: int = 5
 
     # Notificaciones (Fase 7). El token compartido activa el cron interno y la
-    # deduplicación evita repetir un aviso el mismo día local. Se deja en `false`
-    # para poder probar el cron a mano; en producción debe estar en `true`.
+    # deduplicación evita repetir un aviso el mismo día local. El cron corre
+    # cada 5 minutos en producción, así que la deduplicación se deja activa por
+    # defecto; para probar el envío continuo se desactiva en local con
+    # `REMINDER_DEDUPLICATION_ENABLED=false`.
     reminder_cron_token: str = ""
     fcm_service_account_json_path: str = ""
     reminder_quiet_from_hour: int = 8
-    reminder_deduplication_enabled: bool = False
+    reminder_deduplication_enabled: bool = True
 
     @field_validator("cors_origins", mode="before")
     @classmethod
