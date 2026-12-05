@@ -163,6 +163,10 @@ class NotificationService:
             or (current.streak_reminder_time if current is not None else None)
             or DEFAULT_STREAK_TIME
         )
+        previous_reminder_time = current.reminder_time if current is not None else None
+        previous_streak_reminder_time = (
+            current.streak_reminder_time if current is not None else None
+        )
         setting = self.settings.upsert(
             user.id,
             study_reminder=payload.study_reminder,
@@ -176,9 +180,9 @@ class NotificationService:
         # deduplicación activa el usuario debe volver a recibir el aviso a la
         # hora nueva aunque ya lo hubiera recibido antes.
         changed: list[NotificationKind] = []
-        if current is None or current.reminder_time != setting.reminder_time:
+        if previous_reminder_time != setting.reminder_time:
             changed.append(NotificationKind.STUDY_REMINDER)
-        if current is None or current.streak_reminder_time != setting.streak_reminder_time:
+        if previous_streak_reminder_time != setting.streak_reminder_time:
             changed.append(NotificationKind.STREAK_AT_RISK)
         if changed:
             hoy = datetime.now(UTC).astimezone(user_zone(user.time_zone)).date()
