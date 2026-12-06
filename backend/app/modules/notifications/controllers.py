@@ -141,8 +141,7 @@ def run_reminders(
     """
     result = NotificationService(session, sender).run_reminders()
     logger.info(
-        "Cron de recordatorios completado: usersEvaluated=%s "
-        "notificationsSent=%s failures=%s",
+        "Cron de recordatorios completado: usersEvaluated=%s notificationsSent=%s failures=%s",
         result.users_evaluated,
         result.notifications_sent,
         result.failures,
