@@ -1,5 +1,6 @@
 package com.lumi.app.core.navigation
 
+import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -47,6 +48,7 @@ import com.lumi.app.features.tasks.TasksScreen
 import com.lumi.app.ui.theme.LumiColors
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 import java.time.ZoneId
 
 
@@ -82,6 +84,21 @@ fun AppNavigation() {
 
     // Si el servidor rechaza el refresh token, la sesión expira y se vuelve a Login.
     LaunchedEffect(sessionState) {
+        if (sessionState is SessionState.Authenticated) {
+            // Firebase puede haber creado el token antes del login y no volver a
+            // emitir `onNewToken`. Registrar aquí cubre también las sesiones
+            // restauradas al abrir la app y evita que el cron no encuentre el
+            // dispositivo.
+            try {
+                container.pushRegistrar.registerCurrentDevice()
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                // Un fallo de FCM no debe impedir navegar por la aplicación;
+                // se reintentará al abrirla de nuevo o si Firebase rota el token.
+                Log.w("LumiPush", "No se pudo registrar el dispositivo FCM", exception)
+            }
+        }
         if (sessionState is SessionState.Expired && startDestination != null) {
             navController.navigate(Screen.Login.route) {
                 popUpTo(navController.graph.id) {

@@ -665,13 +665,13 @@ Estos valores están **pendientes de confirmación con el equipo**. Se implement
 ## Notificaciones push y recordatorios (Fase 7)
 
 - **Operaciones del contrato (4):** `POST /notifications/devices` (`registerDevice`), `DELETE /notifications/devices/{deviceId}` (`unregisterDevice`), `GET /users/me/notification-settings` (`getNotificationSettings`) y `PUT /users/me/notification-settings` (`updateNotificationSettings`). Con esta fase el contrato queda cubierto al 100 % (72 de 72 operaciones).
-- **Dispositivos:** la tabla `devices` guarda `device_id`, `fcm_token`, plataforma, idioma y `last_seen_at`. El token FCM es único: si el mismo teléfono inicia sesión con otra cuenta, la fila se mueve a la cuenta actual para no enviar avisos a quien ya cerró sesión. `DELETE` es un borrado lógico e idempotente: responde `204` aunque el dispositivo ya no exista.
+- **Dispositivos:** la tabla `devices` guarda `device_id`, `fcm_token`, plataforma, idioma y `last_seen_at`. El token FCM es único: si el mismo teléfono inicia sesión con otra cuenta, la fila se mueve a la cuenta actual para no enviar avisos a quien ya cerró sesión. La app registra el token después de cada autenticación y al restaurar una sesión, además de atender las rotaciones de Firebase; así no depende de que `onNewToken()` ocurra después del login. `DELETE` es un borrado lógico e idempotente: responde `204` aunque el dispositivo ya no exista.
 - **Ajustes:** `notification_settings` guarda los tres interruptores y dos horas: `reminderTime` (estudio) y `streakReminderTime` (racha). Sin fila guardada, `GET` devuelve `studyReminder=true`, `taskDue=true`, `streakAtRisk=true`, `reminderTime=20:00` y `streakReminderTime=18:00`. El `PUT` no usa `If-Match` (así lo define `api/openapi.yaml` v1.5.0) y, si se omite una hora, conserva la actual. La app Android edita estos valores desde Perfil > Configuración > Notificaciones: envía siempre los tres interruptores y ambas horas en `HH:mm`, y muestra un aviso de que el envío puede tardar hasta 5 minutos porque el cron corre cada 5 minutos. Al iniciar sesión, la app alinea el `timeZone` del perfil con el del dispositivo (`PUT /users/me` con `If-Match`); las cuentas de Google nacen en `UTC` y, sin esa alineación, la hora se interpretaría con el desfase del dispositivo.
 - **FCM:** `app/integrations/fcm.py` usa `firebase-admin` y lee la cuenta de servicio de `FCM_SERVICE_ACCOUNT_JSON_PATH`. El JSON nunca se versiona. En desarrollo, sin archivo, se usa un enviador que solo escribe en el log; en producción, sin credenciales, el cron responde `503 SERVICE_UNAVAILABLE`. Los tokens muertos (`UnregisteredError` o `SenderIdMismatchError`) se dan de baja en el acto.
-- **Cron interno:** `POST /api/v1/internal/jobs/reminders` protegido con el encabezado `X-Cron-Token` contra `REMINDER_CRON_TOKEN`. No forma parte del contrato (`include_in_schema=False`) y no aparece en Swagger: es una tarea operativa. Responde `{"usersEvaluated", "notificationsSent", "failures"}`; sin token configurado responde `503` y con un token distinto, `401`. Lo llama `.github/workflows/reminders-cron.yml` cada 5 minutos (el mínimo que admite `schedule` en GitHub) y también despierta el servicio Free de Render.
+- **Cron interno:** `POST /api/v1/internal/jobs/reminders` protegido con el encabezado `X-Cron-Token` contra `REMINDER_CRON_TOKEN`. No forma parte del contrato (`include_in_schema=False`) y no aparece en Swagger: es una tarea operativa. Responde `{"usersEvaluated": n, "notificationsSent": n, "failures": n}`; sin token configurado responde `503` y con un token distinto, `401`. Lo llama `.github/workflows/reminders-cron.yml` cada 5 minutos (el mínimo que admite `schedule` en GitHub) y también despierta el servicio Free de Render. GitHub imprime la respuesta y el backend registra el resumen para distinguir un fallo del cron, del registro de dispositivos o de FCM.
 - **Reglas de envío:** el recordatorio de estudio se envía a partir de `reminderTime` si el usuario no tiene sesiones hoy; las tareas se avisan si hay pendientes con `dueDate` igual al día local y ya pasó `REMINDER_QUIET_FROM_HOUR` (8:00); la racha se avisa si la racha actual es mayor que cero, hoy no hay actividad y ya pasó `streakReminderTime` (18:00 por defecto). Las horas se interpretan en el `timeZone` del perfil y evitan avisos de madrugada.
 - **Sin duplicados:** con `REMINDER_DEDUPLICATION_ENABLED=true` (valor por defecto), `notification_deliveries` tiene una clave única por usuario, tipo y fecha local y cada aviso se envía como máximo una vez al día. Si el usuario cambia la hora de un aviso, se borra el registro de hoy de ese tipo para que el aviso vuelva a salir a la hora nueva. Con `false` el cron reenvía en cada pasada (cada 5 minutos); solo sirve para probar la entrega en local. El texto se elige entre español e inglés según el idioma del dispositivo (con español por defecto).
-- **Pruebas:** FCM simulado, registro y baja de dispositivos, valores por defecto, validación, token del cron, tareas del día, recordatorio de estudio, racha en peligro, deduplicación diaria, reenvío con la deduplicación desactivada y baja automática de tokens inválidos. No se probó un envío real a un teléfono porque eso requiere la cuenta de servicio de Firebase; queda pendiente para la demo.
+- **Pruebas:** FCM simulado, registro y baja de dispositivos, valores por defecto, validación, token del cron, tareas del día, recordatorio de estudio, racha en peligro, deduplicación diaria, reenvío con la deduplicación desactivada y baja automática de tokens inválidos. La prueba real debe verificar el JSON del workflow (`usersEvaluated`, `notificationsSent`, `failures`) y el `POST` correspondiente en los logs de Render.
 
 ## Variables de entorno
 
@@ -703,7 +703,7 @@ En Render, estas variables se configuran en el panel del servicio, nunca en el r
 
 ## Despliegue en Render
 
-**Opción rápida (blueprint):** en Render, `New > Blueprint`, conectar el repositorio, elegir la rama `develop` y aplicar el `render.yaml` de la raíz. Crea el servicio `lumi-api` en el plan **Free**, desde `develop`, con el build, el arranque, el health check y el auto deploy ya configurados. Solo hay que completar `DATABASE_URL` con la cadena de Neon.
+**Opción rápida (blueprint):** en Render, `New > Blueprint`, conectar el repositorio, elegir la rama `main` y aplicar el `render.yaml` de la raíz. Crea el servicio `lumi-api` en el plan **Free**, desde `main`, con el build, el arranque, el health check y el auto deploy ya configurados. Solo hay que completar `DATABASE_URL` con la cadena de Neon.
 
 **Servicio desplegado (2026-12-01):** `https://lumi-api-e9hw.onrender.com` — `/docs` y `/api/v1/health` públicos, con `database: ok`.
 
@@ -737,7 +737,7 @@ python -c "import secrets; print(secrets.token_urlsafe(48))"
 
 7. Health check path: `/api/v1/health`.
 8. Variables del panel: `APP_ENV=production`, `APP_BASE_URL=https://<servicio>.onrender.com`, `CORS_ORIGINS=https://<servicio>.onrender.com`, `DATABASE_URL` de Neon, `PYTHON_VERSION=3.12.10`, `JWT_SECRET` (mínimo 32 caracteres aleatorios) y `GOOGLE_WEB_CLIENT_ID`, y en su fase las claves restantes.
-9. Auto deploy: **desde `develop` mientras el proyecto está en desarrollo**. El plan original decía `main`, pero la regla de Git acordada mantiene `main` intacta hasta la entrega final; en la Fase 8 se cambia a `main`.
+9. Auto deploy: **desde `main`**, la rama predeterminada que contiene el workflow operativo del cron.
 
 ### Notificaciones push en Render (Fase 7)
 
@@ -745,7 +745,7 @@ python -c "import secrets; print(secrets.token_urlsafe(48))"
 2. En Render, abre el servicio `lumi-api` → **Environment** → **Secret Files** → crea `firebase-service-account.json` con el contenido del JSON. Render lo monta en `/etc/secrets/firebase-service-account.json`.
 3. Añade `FCM_SERVICE_ACCOUNT_JSON_PATH=/etc/secrets/firebase-service-account.json` y `REMINDER_CRON_TOKEN=<token aleatorio>` en las variables del servicio.
 4. En GitHub → **Settings → Secrets and variables → Actions**, crea `LUMI_API_URL=https://lumi-api-e9hw.onrender.com` y `REMINDER_CRON_TOKEN` con el mismo valor.
-5. Guarda los cambios: Render reinicia. El workflow `reminders-cron.yml` corre cada 5 minutos; para probarlo sin esperar, usa **Run workflow** en la pestaña Actions.
+5. Guarda los cambios: Render reinicia. El workflow `reminders-cron.yml` corre cada 5 minutos; para probarlo sin esperar, usa **Run workflow** en la pestaña Actions. La salida debe mostrar el JSON del cron y Render debe registrar `POST /api/v1/internal/jobs/reminders -> 200`.
 
 Comprobación manual del endpoint (sustituye las variables en tu terminal, no las pegues en el repositorio):
 
