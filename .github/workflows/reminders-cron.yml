@@ -48,8 +48,23 @@ jobs:
             echo "Faltan los secretos LUMI_API_URL o REMINDER_CRON_TOKEN." >&2
             exit 1
           fi
-          curl --fail-with-body --silent --show-error \
+          set +e
+          curl --silent --show-error \
             --max-time 120 \
             --retry 2 --retry-delay 15 --retry-all-errors \
             --request POST "$API_URL/api/v1/internal/jobs/reminders" \
-            --header "X-Cron-Token: $REMINDER_CRON_TOKEN"
+            --header "X-Cron-Token: $REMINDER_CRON_TOKEN" \
+            --output response.json \
+            --write-out "%{http_code}" > http-status.txt
+          CURL_EXIT=$?
+          set -e
+
+          HTTP_STATUS="$(cat http-status.txt)"
+          echo "Respuesta del cron (HTTP $HTTP_STATUS):"
+          cat response.json
+          echo
+
+          if [ "$CURL_EXIT" -ne 0 ] || [ "$HTTP_STATUS" -lt 200 ] || [ "$HTTP_STATUS" -ge 300 ]; then
+            echo "El endpoint de recordatorios no respondió correctamente." >&2
+            exit 1
+          fi

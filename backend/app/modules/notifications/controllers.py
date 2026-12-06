@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import secrets
 from typing import Annotated
 
@@ -21,6 +22,7 @@ from app.modules.notifications.schemas import (
 from app.modules.notifications.services import NotificationService
 
 router = APIRouter(tags=["Notifications"])
+logger = logging.getLogger("lumi.notifications")
 
 DeviceId = Annotated[str, Path(alias="deviceId")]
 PushSenderDep = Annotated[PushSender, Depends(get_push_sender)]
@@ -138,6 +140,13 @@ def run_reminders(
     `X-Cron-Token`, no una ruta pública para la app.
     """
     result = NotificationService(session, sender).run_reminders()
+    logger.info(
+        "Cron de recordatorios completado: usersEvaluated=%s "
+        "notificationsSent=%s failures=%s",
+        result.users_evaluated,
+        result.notifications_sent,
+        result.failures,
+    )
     return ReminderRunResponse(
         users_evaluated=result.users_evaluated,
         notifications_sent=result.notifications_sent,
