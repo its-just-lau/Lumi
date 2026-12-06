@@ -36,6 +36,6 @@ services:
       - key: CORS_ORIGINS
         value: https://lumi-api-e9hw.onrender.com
       - key: REMINDER_DEDUPLICATION_ENABLED
-        value: "true"
+        value: "false"
       - key: DATABASE_URL
         sync: false
