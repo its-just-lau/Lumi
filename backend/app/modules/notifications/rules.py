@@ -6,8 +6,8 @@ Los horarios son configurables por usuario y quedan documentados en
 - El recordatorio de estudio se envía a partir de la hora elegida por el usuario.
 - Las tareas y la racha no se avisan de madrugada: desde `REMINDER_QUIET_FROM_HOUR`
   (8:00) y desde la hora de racha elegida (18:00 por defecto), respectivamente.
-- Cada tipo se envía como máximo una vez por día local y usuario, salvo que
-  `REMINDER_DEDUPLICATION_ENABLED` esté en `false` (solo para pruebas).
+- Cada pasada envía los tipos que cumplan sus reglas. Si
+  `REMINDER_DEDUPLICATION_ENABLED` está en `true`, se limita a un aviso diario.
 """
 
 from __future__ import annotations

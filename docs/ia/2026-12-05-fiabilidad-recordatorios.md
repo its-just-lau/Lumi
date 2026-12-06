@@ -10,9 +10,11 @@
   3. El backend registra el resumen del cron (`usersEvaluated`, `notificationsSent`, `failures`) sin imprimir tokens.
   4. `render.yaml` y la documentación pasan a declarar `main` como rama de despliegue y la deduplicación como activa.
   5. Se actualiza el plan local con F8-12 a F8-15: fiabilidad FCM, observabilidad, despliegue coherente y diagnóstico operativo.
+  6. Tras comprobar que el segundo workflow devolvía `notificationsSent=0` después de un envío correcto, se confirma que la deduplicación activa bloqueaba el segundo aviso. `REMINDER_DEDUPLICATION_ENABLED` vuelve a `false` por defecto y el Blueprint de Render lo declara explícitamente para permitir reenvíos cada cinco minutos.
 - **Corrección manual:** el usuario debe revisar, probar y ejecutar commit, push y PR; el agente no ejecuta operaciones Git remotas. Debe lanzar el workflow manual y revisar el JSON, y comprobar en Render el `POST` correspondiente.
 - **Errores detectados:**
   1. El análisis inicial identificó correctamente la ausencia del registro FCM tras login, pero no se había corregido todavía porque la primera implementación solo cubría la rotación del token.
   2. Los health checks de Render podían confundirse con ejecuciones del cron; se documentó que `GET /health` no envía recordatorios y que hay que buscar el `POST /internal/jobs/reminders`.
+  3. La deduplicación se había dejado activa por defecto aunque el requisito operativo pasó a ser permitir varios avisos al día; se corrigieron el valor por defecto y la configuración del Blueprint.
 - **Revisado por:** pendiente (Maik).
 - **Commit o PR relacionado:** pendiente de la parada de Git de la Fase 8 sobre `feature/RaMaik`.
