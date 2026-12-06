@@ -32,8 +32,8 @@ def test_recordatorio_de_estudio_respeta_la_hora_y_la_actividad() -> None:
         reminder_time=time(20, 0),
         studied_today=False,
     )
-    assert should_send_study_reminder(
-        now_local=_hora(21, 30),
+    assert not should_send_study_reminder(
+        now_local=_hora(20, 4),
         reminder_time=time(20, 0),
         studied_today=False,
     )
@@ -49,21 +49,26 @@ def test_recordatorio_de_estudio_respeta_la_hora_y_la_actividad() -> None:
     )
 
 
-def test_tareas_solo_se_avisan_despues_de_la_hora_de_silencio() -> None:
+def test_tareas_solo_se_avisan_en_la_ventana_configurada() -> None:
     assert should_send_task_due(
         now_local=_hora(8, 0),
         pending_today=2,
-        quiet_from_hour=8,
+        task_time=time(8, 0),
     )
     assert not should_send_task_due(
         now_local=_hora(7, 59),
         pending_today=2,
-        quiet_from_hour=8,
+        task_time=time(8, 0),
+    )
+    assert not should_send_task_due(
+        now_local=_hora(8, 5),
+        pending_today=2,
+        task_time=time(8, 0),
     )
     assert not should_send_task_due(
         now_local=_hora(10, 0),
         pending_today=0,
-        quiet_from_hour=8,
+        task_time=time(8, 0),
     )
 
 
@@ -82,6 +87,12 @@ def test_racha_en_peligro_solo_con_racha_activa_y_sin_estudiar() -> None:
     )
     assert should_send_streak_warning(
         now_local=_hora(21, 30),
+        current_streak=4,
+        studied_today=False,
+        streak_time=time(21, 30),
+    )
+    assert not should_send_streak_warning(
+        now_local=_hora(21, 35),
         current_streak=4,
         studied_today=False,
         streak_time=time(21, 30),
@@ -155,10 +166,12 @@ def test_los_ajustes_exigen_los_tres_interruptores() -> None:
             "streakAtRisk": True,
             "reminderTime": "07:30",
             "streakReminderTime": "21:45",
+            "taskReminderTime": "09:00",
         }
     )
     assert payload.reminder_time == time(7, 30)
     assert payload.streak_reminder_time == time(21, 45)
+    assert payload.task_reminder_time == time(9, 0)
 
 
 def test_las_respuestas_usan_camel_case_y_hora_corta() -> None:
@@ -168,6 +181,7 @@ def test_las_respuestas_usan_camel_case_y_hora_corta() -> None:
         streak_at_risk=True,
         reminder_time=time(20, 0),
         streak_reminder_time=time(18, 0),
+        task_reminder_time=time(8, 0),
     )
     body = settings.model_dump(mode="json", by_alias=True)
     assert body == {
@@ -176,6 +190,7 @@ def test_las_respuestas_usan_camel_case_y_hora_corta() -> None:
         "streakAtRisk": True,
         "reminderTime": "20:00",
         "streakReminderTime": "18:00",
+        "taskReminderTime": "08:00",
     }
 
     run = ReminderRunResponse(users_evaluated=1, notifications_sent=2, failures=0)

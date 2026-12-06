@@ -1,7 +1,6 @@
 package com.lumi.app.features.tasks.components
 
 import android.app.DatePickerDialog
-import android.app.TimePickerDialog
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -53,6 +52,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lumi.app.core.components.LumiButton
+import com.lumi.app.core.components.FORMATO_HORA_12_HORAS
+import com.lumi.app.core.components.LumiTimePickerDialog
 import com.lumi.app.core.components.LumiTextField
 import com.lumi.app.data.models.subjects.SubjectResponse
 import com.lumi.app.data.models.tasks.TaskResponse
@@ -114,6 +115,7 @@ fun TaskFormScreen(
     var newSubtask by remember { mutableStateOf("") }
     var subjectMenuExpanded by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
+    var showTimeDialog by remember { mutableStateOf(false) }
 
     BackHandler(enabled = !isLoading) { onBack() }
 
@@ -291,21 +293,10 @@ fun TaskFormScreen(
 
                     if (!allDay) {
                         PickerButton(
-                            text = dueTime?.toString()?.take(5) ?: stringResource(R.string.elegir_hora),
+                            text = dueTime?.format(FORMATO_HORA_12_HORAS)
+                                ?: stringResource(R.string.elegir_hora),
                             modifier = Modifier.fillMaxWidth(),
-                            onClick = {
-                                val base = dueTime ?: LocalTime.of(9, 0)
-
-                                TimePickerDialog(
-                                    context,
-                                    { _, hour, minute ->
-                                        dueTime = LocalTime.of(hour, minute)
-                                    },
-                                    base.hour,
-                                    base.minute,
-                                    true
-                                ).show()
-                            }
+                            onClick = { showTimeDialog = true }
                         )
                     }
                 }
@@ -463,6 +454,18 @@ fun TaskFormScreen(
             errorMessage = errorMessage,
             onConfirm = onDelete,
             onDismiss = { showDeleteDialog = false }
+        )
+    }
+
+    if (showTimeDialog) {
+        LumiTimePickerDialog(
+            title = stringResource(R.string.hora_de_la_tarea),
+            initial = dueTime ?: LocalTime.of(9, 0),
+            onDismiss = { showTimeDialog = false },
+            onConfirm = { time ->
+                dueTime = time
+                showTimeDialog = false
+            }
         )
     }
 }

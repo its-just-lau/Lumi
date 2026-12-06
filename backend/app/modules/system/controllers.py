@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Response, status
 
 from app import __version__
 from app.core.database import check_database, is_database_configured
@@ -50,3 +50,16 @@ async def get_health() -> HealthResponse:
         queue="not_configured",
         time=datetime.now(UTC),
     )
+
+
+@router.get(
+    "/health/ping",
+    include_in_schema=False,
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    summary="Despertar el servicio",
+    operation_id="pingHealth",
+)
+async def ping_health() -> Response:
+    """Despierta Render sin devolver un cuerpo que el monitor deba almacenar."""
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
