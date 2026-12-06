@@ -130,7 +130,11 @@
     <string name="si_aun_no_estudias_hoy">Si aún no estudias hoy y tu racha está por reiniciarse.</string>
     <string name="hora_del_recordatorio">Hora del recordatorio</string>
     <string name="hora_del_aviso_de_racha">Hora del aviso de racha</string>
-    <string name="el_aviso_llega_en_la_siguiente">Lumi revisa cada 5 minutos: el aviso puede llegar hasta 5 minutos después de la hora que elijas.</string>
+    <string name="hora_de_tareas_pendientes">Hora del aviso de tareas</string>
+    <string name="hora_de_la_tarea">Hora de la tarea</string>
+    <string name="hora_de_inicio_evento">Hora de inicio</string>
+    <string name="hora_de_fin_evento">Hora de fin</string>
+    <string name="el_aviso_llega_en_la_siguiente">Lumi envía cada aviso en la hora y minuto que configures, según tu zona horaria.</string>
     <string name="antes_del_mediodia">a. m.</string>
     <string name="despues_del_mediodia">p. m.</string>
     <string name="confirmar_hora">Listo</string>

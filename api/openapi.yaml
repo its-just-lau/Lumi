@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Lumi API
-  version: 1.5.0
+  version: 1.6.0
   summary: Contrato REST de Lumi para Cliente Android y Backend
   description: |
     Especificación derivada del Contrato de API Lumi v1.3 (26 páginas).
@@ -1375,6 +1375,10 @@ components:
           type: string
           pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
           description: Hora local HH:mm del aviso de racha en peligro.
+        taskReminderTime:
+          type: string
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          description: Hora local HH:mm del aviso de tareas pendientes.
     Health:
       type: object
       required: [status]

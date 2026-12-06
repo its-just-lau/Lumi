@@ -66,13 +66,10 @@ class Settings(BaseSettings):
     material_max_pending_jobs: int = 5
 
     # Notificaciones (Fase 7). El token compartido activa el cron interno y la
-    # El cron corre cada 5 minutos. La deduplicación queda desactivada por
-    # defecto para permitir varios avisos del mismo tipo durante el día;
-    # activarla es una decisión explícita del entorno.
+    # El cron evalúa cada aviso en su hora y minuto local configurados.
     reminder_cron_token: str = ""
     fcm_service_account_json_path: str = ""
     reminder_quiet_from_hour: int = 8
-    reminder_deduplication_enabled: bool = False
 
     @field_validator("cors_origins", mode="before")
     @classmethod

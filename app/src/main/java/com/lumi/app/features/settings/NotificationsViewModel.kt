@@ -22,6 +22,9 @@ val HORA_RECORDATORIO_POR_DEFECTO: LocalTime = LocalTime.of(20, 0)
 /** Hora por defecto del aviso de racha; coincide con el backend. */
 val HORA_RACHA_POR_DEFECTO: LocalTime = LocalTime.of(18, 0)
 
+/** Hora por defecto del aviso de tareas; coincide con el backend. */
+val HORA_TAREAS_POR_DEFECTO: LocalTime = LocalTime.of(8, 0)
+
 /** Formato `HH:mm` que exige el contrato para las horas. */
 val FORMATO_HORA_RECORDATORIO: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
@@ -39,6 +42,7 @@ data class NotificationsUiState(
     val streakAtRisk: Boolean = true,
     val reminderTime: LocalTime = HORA_RECORDATORIO_POR_DEFECTO,
     val streakReminderTime: LocalTime = HORA_RACHA_POR_DEFECTO,
+    val taskReminderTime: LocalTime = HORA_TAREAS_POR_DEFECTO,
     val message: String? = null
 )
 
@@ -75,7 +79,8 @@ class NotificationsViewModel(
                         taskDue = settings.taskDue,
                         streakAtRisk = settings.streakAtRisk,
                         reminderTime = settings.horaLocal() ?: HORA_RECORDATORIO_POR_DEFECTO,
-                        streakReminderTime = settings.horaRachaLocal() ?: HORA_RACHA_POR_DEFECTO
+                        streakReminderTime = settings.horaRachaLocal() ?: HORA_RACHA_POR_DEFECTO,
+                        taskReminderTime = settings.horaTareasLocal() ?: HORA_TAREAS_POR_DEFECTO
                     )
                 }
                 .onFailure { error ->
@@ -104,6 +109,11 @@ class NotificationsViewModel(
         update { it.copy(streakReminderTime = time) }
     }
 
+    fun setTaskReminderTime(time: LocalTime) {
+        if (time == _state.value.taskReminderTime) return
+        update { it.copy(taskReminderTime = time) }
+    }
+
     fun consumeMessage() {
         _state.value = _state.value.copy(message = null)
     }
@@ -125,6 +135,8 @@ class NotificationsViewModel(
                     streakAtRisk = snapshot.streakAtRisk,
                     reminderTime = snapshot.reminderTime.format(FORMATO_HORA_RECORDATORIO),
                     streakReminderTime = snapshot.streakReminderTime
+                        .format(FORMATO_HORA_RECORDATORIO),
+                    taskReminderTime = snapshot.taskReminderTime
                         .format(FORMATO_HORA_RECORDATORIO)
                 )
                 notificationRepository.updateSettings(payload)
@@ -143,6 +155,8 @@ class NotificationsViewModel(
                                 ?: HORA_RECORDATORIO_POR_DEFECTO,
                             streakReminderTime = previous?.horaRachaLocal()
                                 ?: HORA_RACHA_POR_DEFECTO,
+                            taskReminderTime = previous?.horaTareasLocal()
+                                ?: HORA_TAREAS_POR_DEFECTO,
                             message = error.toUserMessage()
                         )
                     }
@@ -156,6 +170,9 @@ internal fun NotificationSettings.horaLocal(): LocalTime? = parseHora(reminderTi
 
 /** Hora del aviso de racha; mismo formato que `reminderTime`. */
 internal fun NotificationSettings.horaRachaLocal(): LocalTime? = parseHora(streakReminderTime)
+
+/** Hora del aviso de tareas; mismo formato que `reminderTime`. */
+internal fun NotificationSettings.horaTareasLocal(): LocalTime? = parseHora(taskReminderTime)
 
 private fun parseHora(value: String?): LocalTime? {
     val text = value?.trim().orEmpty()

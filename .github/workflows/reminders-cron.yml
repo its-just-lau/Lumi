@@ -1,14 +1,12 @@
-# Cron de recordatorios de Lumi (Fase 7, tarea F7-04; ajustado en la Fase 8).
+# Ejecución manual de respaldo del cron de recordatorios de Lumi.
 #
-# GitHub Actions llama al endpoint interno cada 5 minutos, que es el mínimo que
-# admite `schedule`. Las ejecuciones programadas pueden retrasarse unos minutos
-# cuando los runners están ocupados, así que el aviso llega en la primera pasada
-# posterior a la hora elegida, no en el minuto exacto. GitHub pausa los
-# `schedule` de un repositorio tras 60 días sin actividad; basta un push o
-# lanzar el workflow a mano para reactivarlo.
+# La ejecución automática la realiza cron-job.org, que permite configurar
+# cabeceras HTTP en su plan gratuito. Se deja `workflow_dispatch` para probar
+# el endpoint o ejecutar un envío manual de respaldo sin duplicar la tarea
+# automática.
 #
-# El servicio de Render en plan Free se duerme; esta petición también sirve
-# para despertarlo.
+# cron-job.org llama al endpoint cada 5 minutos y despierta Render cuando el
+# servicio Free está suspendido.
 #
 # Secretos necesarios en el repositorio (Settings > Secrets and variables >
 # Actions):
@@ -21,15 +19,12 @@
 name: Recordatorios
 
 on:
-  schedule:
-    - cron: "*/5 * * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# Evita que dos pasadas se solapen si Render tarda en despertar y una ejecución
-# se alarga más de 5 minutos.
+# Evita que una ejecución manual se solape con otra.
 concurrency:
   group: recordatorios
   cancel-in-progress: false

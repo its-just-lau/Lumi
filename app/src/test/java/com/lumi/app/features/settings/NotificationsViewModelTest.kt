@@ -31,7 +31,8 @@ class NotificationsViewModelTest {
             taskDue = true,
             streakAtRisk = true,
             reminderTime = "20:00",
-            streakReminderTime = "18:00"
+            streakReminderTime = "18:00",
+            taskReminderTime = "08:00"
         )
         var failLoad: IOException? = null
         var failSave: IOException? = null
@@ -79,6 +80,7 @@ class NotificationsViewModelTest {
         service.settings = service.settings.copy(
             reminderTime = "07:15",
             streakReminderTime = "21:30",
+            taskReminderTime = "09:00",
             taskDue = false
         )
 
@@ -91,19 +93,22 @@ class NotificationsViewModelTest {
         assertFalse(state.taskDue)
         assertEquals(LocalTime.of(7, 15), state.reminderTime)
         assertEquals(LocalTime.of(21, 30), state.streakReminderTime)
+        assertEquals(LocalTime.of(9, 0), state.taskReminderTime)
     }
 
     @Test
     fun sinHoraUsaLaHoraPorDefecto() {
         service.settings = service.settings.copy(
             reminderTime = null,
-            streakReminderTime = null
+            streakReminderTime = null,
+            taskReminderTime = null
         )
 
         viewModel.load()
 
         assertEquals(HORA_RECORDATORIO_POR_DEFECTO, viewModel.state.value.reminderTime)
         assertEquals(HORA_RACHA_POR_DEFECTO, viewModel.state.value.streakReminderTime)
+        assertEquals(HORA_TAREAS_POR_DEFECTO, viewModel.state.value.taskReminderTime)
     }
 
     @Test
@@ -116,6 +121,7 @@ class NotificationsViewModelTest {
         assertNotNull(saved)
         assertEquals("07:30", saved?.reminderTime)
         assertEquals("18:00", saved?.streakReminderTime)
+        assertEquals("08:00", saved?.taskReminderTime)
         assertEquals(true, saved?.studyReminder)
         assertEquals(true, saved?.taskDue)
         assertEquals(true, saved?.streakAtRisk)
@@ -132,7 +138,22 @@ class NotificationsViewModelTest {
         assertNotNull(saved)
         assertEquals("21:45", saved?.streakReminderTime)
         assertEquals("20:00", saved?.reminderTime)
+        assertEquals("08:00", saved?.taskReminderTime)
         assertEquals(LocalTime.of(21, 45), viewModel.state.value.streakReminderTime)
+    }
+
+    @Test
+    fun cambiaLaHoraDeTareasYEnviaTodosLosAjustes() {
+        viewModel.load()
+
+        viewModel.setTaskReminderTime(LocalTime.of(9, 0))
+
+        val saved = service.lastSaved
+        assertNotNull(saved)
+        assertEquals("09:00", saved?.taskReminderTime)
+        assertEquals("20:00", saved?.reminderTime)
+        assertEquals("18:00", saved?.streakReminderTime)
+        assertEquals(LocalTime.of(9, 0), viewModel.state.value.taskReminderTime)
     }
 
     @Test
@@ -174,10 +195,18 @@ class NotificationsViewModelTest {
 
     @Test
     fun aceptaUnaHoraConSegundos() {
-        val settings = NotificationSettings(true, true, true, "20:00:00", "21:30:00")
+        val settings = NotificationSettings(
+            true,
+            true,
+            true,
+            "20:00:00",
+            "21:30:00",
+            "08:00:00"
+        )
 
         assertEquals(LocalTime.of(20, 0), settings.horaLocal())
         assertEquals(LocalTime.of(21, 30), settings.horaRachaLocal())
+        assertEquals(LocalTime.of(8, 0), settings.horaTareasLocal())
     }
 
     @Test

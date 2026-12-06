@@ -190,6 +190,15 @@ fun NotificationsScreen(onBack: () -> Unit) {
                         onCheckedChange = viewModel::setTaskDue,
                         showDivider = true
                     )
+                    if (state.taskDue) {
+                        NotificationTimeRow(
+                            title = stringResource(R.string.hora_de_tareas_pendientes),
+                            value = state.taskReminderTime.format(FORMATO_HORA_VISIBLE),
+                            enabled = !state.saving,
+                            onClick = { editandoHora = AvisoConHora.TAREAS },
+                            showDivider = true
+                        )
+                    }
                     NotificationSwitchRow(
                         title = stringResource(R.string.racha_en_peligro),
                         subtitle = stringResource(R.string.si_aun_no_estudias_hoy),
@@ -209,7 +218,7 @@ fun NotificationsScreen(onBack: () -> Unit) {
                     }
                 }
 
-                if (state.studyReminder || state.streakAtRisk) {
+                if (state.studyReminder || state.taskDue || state.streakAtRisk) {
                     Text(
                         text = stringResource(R.string.el_aviso_llega_en_la_siguiente),
                         modifier = Modifier.padding(horizontal = 4.dp),
@@ -239,6 +248,16 @@ fun NotificationsScreen(onBack: () -> Unit) {
                 onConfirm = { hora ->
                     editandoHora = null
                     viewModel.setStreakReminderTime(hora)
+                }
+            )
+
+            AvisoConHora.TAREAS -> LumiTimePickerDialog(
+                title = stringResource(R.string.hora_de_tareas_pendientes),
+                initial = state.taskReminderTime,
+                onDismiss = { editandoHora = null },
+                onConfirm = { hora ->
+                    editandoHora = null
+                    viewModel.setTaskReminderTime(hora)
                 }
             )
 
@@ -344,4 +363,4 @@ private fun NotificationTimeRow(
 }
 
 /** Aviso cuya hora se está editando en el diálogo. */
-private enum class AvisoConHora { ESTUDIO, RACHA }
+private enum class AvisoConHora { ESTUDIO, TAREAS, RACHA }

@@ -1,6 +1,5 @@
 package com.lumi.app.features.calendar
 
-import android.app.TimePickerDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,11 +17,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lumi.app.core.components.LumiTextField
+import com.lumi.app.core.components.FORMATO_HORA_12_HORAS
+import com.lumi.app.core.components.LumiTimePickerDialog
 import com.lumi.app.ui.theme.LumiColors
 import java.time.LocalDate
 import java.time.LocalTime
@@ -40,14 +40,13 @@ fun EventDialog(
     onDismiss: () -> Unit,
     onSave: (title: String, description: String, allDay: Boolean, start: LocalTime, end: LocalTime) -> Unit
 ) {
-    val context = LocalContext.current
-
     var title by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var allDay by remember { mutableStateOf(false) }
     var start by remember { mutableStateOf(LocalTime.of(9, 0)) }
     var end by remember { mutableStateOf(LocalTime.of(10, 0)) }
     var error by remember { mutableStateOf<String?>(null) }
+    var timePickerTarget by remember { mutableStateOf<EventTimeTarget?>(null) }
 
     val dateText = date.format(
         DateTimeFormatter.ofPattern(AppText.get(R.string.pattern_event_date), androidx.compose.ui.text.intl.Locale.current.platformLocale)
@@ -112,34 +111,32 @@ fun EventDialog(
                     ) {
                         OutlinedButton(
                             onClick = {
-                                TimePickerDialog(
-                                    context,
-                                    { _, h, m ->
-                                        start = LocalTime.of(h, m)
-                                        error = null
-                                    },
-                                    start.hour, start.minute, true
-                                ).show()
+                                timePickerTarget = EventTimeTarget.START
                             },
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text(stringResource(R.string.inicio_2, start.toString().take(5)), color = LumiColors.Dark)
+                            Text(
+                                stringResource(
+                                    R.string.inicio_2,
+                                    start.format(FORMATO_HORA_12_HORAS)
+                                ),
+                                color = LumiColors.Dark
+                            )
                         }
 
                         OutlinedButton(
                             onClick = {
-                                TimePickerDialog(
-                                    context,
-                                    { _, h, m ->
-                                        end = LocalTime.of(h, m)
-                                        error = null
-                                    },
-                                    end.hour, end.minute, true
-                                ).show()
+                                timePickerTarget = EventTimeTarget.END
                             },
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text(stringResource(R.string.fin, end.toString().take(5)), color = LumiColors.Dark)
+                            Text(
+                                stringResource(
+                                    R.string.fin,
+                                    end.format(FORMATO_HORA_12_HORAS)
+                                ),
+                                color = LumiColors.Dark
+                            )
                         }
                     }
                 }
@@ -178,4 +175,32 @@ fun EventDialog(
             }
         }
     )
+
+    when (timePickerTarget) {
+        EventTimeTarget.START -> LumiTimePickerDialog(
+            title = stringResource(R.string.hora_de_inicio_evento),
+            initial = start,
+            onDismiss = { timePickerTarget = null },
+            onConfirm = {
+                start = it
+                error = null
+                timePickerTarget = null
+            }
+        )
+
+        EventTimeTarget.END -> LumiTimePickerDialog(
+            title = stringResource(R.string.hora_de_fin_evento),
+            initial = end,
+            onDismiss = { timePickerTarget = null },
+            onConfirm = {
+                end = it
+                error = null
+                timePickerTarget = null
+            }
+        )
+
+        null -> Unit
+    }
 }
+
+private enum class EventTimeTarget { START, END }

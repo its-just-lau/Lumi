@@ -25,34 +25,41 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.lumi.app.R
 import com.lumi.app.ui.theme.LumiColors
 import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** Minutos entre los que se puede elegir: el cron de avisos corre cada 5 minutos. */
-const val MINUTOS_ENTRE_OPCIONES = 5
+/** Formato único visible para todos los relojes de la aplicación. */
+val FORMATO_HORA_12_HORAS: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault())
 
 /**
  * Selector de hora de Lumi para los avisos.
  *
- * Siempre muestra 12 horas con a. m./p. m. y minutos en intervalos de 5, porque
- * el cron de recordatorios corre cada 5 minutos: una hora como las 14:27 no se
- * cumpliría nunca a tiempo.
+ * Siempre muestra 12 horas con a. m./p. m. El paso de minutos es configurable
+ * y por defecto permite seleccionar cualquier minuto.
  */
 @Composable
 fun LumiTimePickerDialog(
     title: String,
     initial: LocalTime,
+    minuteStep: Int = 1,
     onDismiss: () -> Unit,
     onConfirm: (LocalTime) -> Unit
 ) {
-    val ajustada = remember(initial) { redondearACinco(initial) }
+    require(minuteStep > 0 && 60 % minuteStep == 0) {
+        "minuteStep debe ser un divisor positivo de 60"
+    }
+    val ajustada = remember(initial, minuteStep) {
+        initial.withSecond(0).withNano(0).minusMinutes((initial.minute % minuteStep).toLong())
+    }
     val (horaInicial12, esTardeInicial) = horaDeDoce(ajustada)
     var hora12 by remember(initial) { mutableIntStateOf(horaInicial12) }
     var minuto by remember(initial) { mutableIntStateOf(ajustada.minute) }
     var esTarde by remember(initial) { mutableStateOf(esTardeInicial) }
 
     val horas = remember { (1..12).map { it.toString() } }
-    val minutos = remember {
-        (0 until 60 step MINUTOS_ENTRE_OPCIONES).map { String.format(Locale.ROOT, "%02d", it) }
+    val minutos = remember(minuteStep) {
+        (0 until 60 step minuteStep).map { String.format(Locale.ROOT, "%02d", it) }
     }
     val opcionesAmPm = listOf(
         stringResource(R.string.antes_del_mediodia),
@@ -79,8 +86,8 @@ fun LumiTimePickerDialog(
                 )
                 SelectorDeValores(
                     values = minutos,
-                    selectedIndex = minuto / MINUTOS_ENTRE_OPCIONES,
-                    onSelected = { minuto = it * MINUTOS_ENTRE_OPCIONES },
+                    selectedIndex = minuto / minuteStep,
+                    onSelected = { minuto = it * minuteStep },
                     modifier = Modifier.weight(1f)
                 )
                 SelectorDeValores(
@@ -135,12 +142,6 @@ private fun SelectorDeValores(
             }
         }
     )
-}
-
-/** Baja la hora al múltiplo de 5 anterior: las 14:27 se muestran como 14:25. */
-internal fun redondearACinco(hora: LocalTime): LocalTime {
-    val limpia = hora.withSecond(0).withNano(0)
-    return limpia.minusMinutes((limpia.minute % MINUTOS_ENTRE_OPCIONES).toLong())
 }
 
 /** Hora de 24 h al par (1..12, esTarde) que entiende el reloj de 12 horas. */

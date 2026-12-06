@@ -6,7 +6,7 @@ import logging
 import secrets
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, Path, Response, status
+from fastapi import APIRouter, Depends, Header, Path, Query, Response, status
 
 from app.core.config import get_settings
 from app.core.errors import ApiError
@@ -133,7 +133,11 @@ def run_reminders(
     _cron: CronAuth,
     session: SessionDep,
     sender: PushSenderDep,
-) -> ReminderRunResponse:
+    compact: bool = Query(
+        default=False,
+        description="Devuelve 204 sin cuerpo para schedulers HTTP externos.",
+    ),
+) -> ReminderRunResponse | Response:
     """Endpoint interno que llama el workflow `reminders-cron.yml`.
 
     No forma parte de `api/openapi.yaml`: es una tarea operativa protegida por
@@ -146,6 +150,8 @@ def run_reminders(
         result.notifications_sent,
         result.failures,
     )
+    if compact:
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
     return ReminderRunResponse(
         users_evaluated=result.users_evaluated,
         notifications_sent=result.notifications_sent,
