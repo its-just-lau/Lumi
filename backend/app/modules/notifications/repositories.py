@@ -77,6 +77,7 @@ class SettingsRepository:
         streak_at_risk: bool,
         reminder_time: time,
         streak_reminder_time: time,
+        task_reminder_time: time,
     ) -> NotificationSetting:
         setting = self.get(user_id)
         if setting is None:
@@ -87,6 +88,7 @@ class SettingsRepository:
         setting.streak_at_risk = streak_at_risk
         setting.reminder_time = reminder_time
         setting.streak_reminder_time = streak_reminder_time
+        setting.task_reminder_time = task_reminder_time
         return setting
 
 
@@ -96,12 +98,19 @@ class DeliveryRepository:
     def __init__(self, session: Session) -> None:
         self.session = session
 
-    def already_sent(self, user_id: uuid.UUID, kind: NotificationKind, day: date) -> bool:
+    def already_sent(
+        self,
+        user_id: uuid.UUID,
+        kind: NotificationKind,
+        day: date,
+        scheduled_minute: time,
+    ) -> bool:
         found = self.session.scalar(
             select(NotificationDelivery.id).where(
                 NotificationDelivery.user_id == user_id,
                 NotificationDelivery.kind == kind,
                 NotificationDelivery.local_date == day,
+                NotificationDelivery.scheduled_minute == scheduled_minute,
             )
         )
         return found is not None
@@ -112,6 +121,7 @@ class DeliveryRepository:
         kind: NotificationKind,
         day: date,
         *,
+        scheduled_minute: time,
         devices_sent: int,
         sent_at: datetime,
     ) -> None:
@@ -120,6 +130,7 @@ class DeliveryRepository:
                 user_id=user_id,
                 kind=kind,
                 local_date=day,
+                scheduled_minute=scheduled_minute,
                 devices_sent=devices_sent,
                 sent_at=sent_at,
             )

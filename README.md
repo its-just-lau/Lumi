@@ -1,11 +1,11 @@
 # Lumi
 
-Lumi es una aplicación Android para organizar el estudio: materias y semestres, tareas, sesiones de estudio, materiales con contenido generado por IA, progreso, recompensas y una tienda con gemas. El repositorio incluye la app Android y, a partir de la Fase 1 del plan, el backend REST que implementa el contrato `api/openapi.yaml` (v1.5.0).
+Lumi es una aplicación Android para organizar el estudio: materias y semestres, tareas, sesiones de estudio, materiales con contenido generado por IA, progreso, recompensas y una tienda con gemas. El repositorio incluye la app Android y, a partir de la Fase 1 del plan, el backend REST que implementa el contrato `api/openapi.yaml` (v1.6.0).
 
 ## Estado del repositorio
 
 - **App Android:** funcional y en desarrollo activo. No se modifica como parte del plan del backend.
-- **Backend:** Fase 8 en progreso. Sobre las fases 3 a 7 (autenticación, núcleo académico, recompensas, materiales, aprendizaje y notificaciones push) incorpora el cron cada 5 minutos, el registro FCM al restaurar o iniciar sesión y trazabilidad del resultado del cron.
+- **Backend:** Fase 8 en progreso. Sobre las fases 3 a 7 incorpora avisos en el minuto exacto, hora configurable de tareas, scheduler externo por cron-job.org, registro FCM tras autenticar o restaurar sesión, respuesta compacta para schedulers y trazabilidad del cron.
 - **Contrato:** `api/openapi.yaml` es la fuente de verdad. El backend debe cumplirlo y la app lo consume mediante Retrofit.
 
 ## Organización
@@ -14,7 +14,7 @@ Lumi es una aplicación Android para organizar el estudio: materias y semestres,
 Lumi/
 ├── app/                  # App Android (Kotlin + Jetpack Compose)
 ├── api/
-│   └── openapi.yaml      # Contrato REST v1.5.0
+│   └── openapi.yaml      # Contrato REST v1.6.0
 ├── backend/              # API FastAPI (se implementa por fases)
 ├── docs/                 # Guías de Google, uso de IA y documentación interna
 ├── reportes/             # Reportes de análisis (ignorado por Git)
@@ -109,11 +109,12 @@ Resumen del stack:
 
 ## Contrato y documentación
 
-- `api/openapi.yaml`: contrato REST v1.5.0, con 72 operaciones y 58 esquemas.
+- `api/openapi.yaml`: contrato REST v1.6.0, con 72 operaciones y 58 esquemas.
 - `docs/google-login.md`: configuración de Google Sign-In.
 - `docs/google-calendar.md`: integración con Google Calendar.
 - `docs/uso-de-ia.md`: restricciones del proyecto sobre contenido generado por IA.
 - `docs/ia/`: bitácora versionada de uso de IA (excepción justificada en `.gitignore`).
+- `docs/cron-externo.md`: configuración del scheduler gratuito de recordatorios.
 
 ## Git y colaboración
 

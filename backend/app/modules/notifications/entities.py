@@ -93,14 +93,16 @@ class NotificationSetting(Base, TimestampMixin):
     streak_reminder_time: Mapped[time] = mapped_column(
         Time, nullable=False, default=time(18, 0), server_default=text("'18:00:00'")
     )
+    task_reminder_time: Mapped[time] = mapped_column(
+        Time, nullable=False, default=time(8, 0), server_default=text("'08:00:00'")
+    )
 
 
 class NotificationDelivery(Base):
     """Registro de avisos ya enviados para no repetirlos el mismo día local.
 
-    El cron puede ejecutarse cada 5 minutos; esta tabla (única por usuario, tipo
-    y fecha local) garantiza un solo aviso de cada tipo al día cuando la
-    deduplicación está activa.
+    El cron puede ejecutarse frecuentemente; esta tabla garantiza como máximo
+    un aviso para cada usuario, tipo, fecha y minuto configurado.
     """
 
     __tablename__ = "notification_deliveries"
@@ -109,6 +111,7 @@ class NotificationDelivery(Base):
             "user_id",
             "kind",
             "local_date",
+            "scheduled_minute",
             name="uq_notification_deliveries_user_kind_date",
         ),
         Index("ix_notification_deliveries_kind_date", "kind", "local_date"),
@@ -122,6 +125,9 @@ class NotificationDelivery(Base):
         enum_type(NotificationKind, "notification_kind", 20), nullable=False
     )
     local_date: Mapped[date] = mapped_column(Date, nullable=False)
+    scheduled_minute: Mapped[time] = mapped_column(
+        Time, nullable=False, default=time(0, 0), server_default=text("'00:00:00'")
+    )
     devices_sent: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default="0"
     )

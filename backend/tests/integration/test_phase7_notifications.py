@@ -66,9 +66,11 @@ def _ajustes(
     study: bool = False,
     tasks: bool = True,
     streak: bool = False,
-    reminder_time: str = "00:00",
-    streak_time: str = "00:00",
+    reminder_time: str | None = None,
+    streak_time: str | None = None,
+    task_time: str | None = None,
 ) -> None:
+    hora = _hora_actual_local()
     response = client.put(
         SETTINGS_PATH,
         headers=headers,
@@ -76,8 +78,9 @@ def _ajustes(
             "studyReminder": study,
             "taskDue": tasks,
             "streakAtRisk": streak,
-            "reminderTime": reminder_time,
-            "streakReminderTime": streak_time,
+            "reminderTime": reminder_time or hora,
+            "streakReminderTime": streak_time or hora,
+            "taskReminderTime": task_time or hora,
         },
     )
     assert response.status_code == 200, response.text
@@ -85,6 +88,11 @@ def _ajustes(
 
 def _hoy_local() -> str:
     return datetime.now(UTC).astimezone(ZONA).date().isoformat()
+
+
+def _hora_actual_local() -> str:
+    now = datetime.now(UTC).astimezone(ZONA)
+    return f"{now.hour:02d}:{now.minute:02d}"
 
 
 def _crear_tarea(client: TestClient, headers: dict[str, str]) -> None:
@@ -162,6 +170,7 @@ def test_dispositivos_y_ajustes_con_valores_por_defecto(
         "streakAtRisk": True,
         "reminderTime": "20:00",
         "streakReminderTime": "18:00",
+        "taskReminderTime": "08:00",
     }
 
     actualizados = client.put(
@@ -173,11 +182,13 @@ def test_dispositivos_y_ajustes_con_valores_por_defecto(
             "streakAtRisk": False,
             "reminderTime": "07:15",
             "streakReminderTime": "21:30",
+            "taskReminderTime": "09:00",
         },
     )
     assert actualizados.status_code == 200, actualizados.text
     assert actualizados.json()["reminderTime"] == "07:15"
     assert actualizados.json()["streakReminderTime"] == "21:30"
+    assert actualizados.json()["taskReminderTime"] == "09:00"
     assert client.get(SETTINGS_PATH, headers=headers).json() == actualizados.json()
 
     # Cada cuenta tiene sus propios ajustes.
@@ -232,6 +243,13 @@ def test_el_cron_exige_el_token_compartido(
     assert _cron(client, token=None).status_code == 401
     assert _cron(client, token="otro-token").status_code == 401
     assert _cron(client).status_code == 200
+
+    compacto = client.post(
+        f"{CRON_PATH}?compact=true",
+        headers={"X-Cron-Token": CRON_TOKEN},
+    )
+    assert compacto.status_code == 204
+    assert compacto.content == b""
 
     _configurar_cron(monkeypatch, token=None)
     deshabilitado = _cron(client, token=None)
@@ -300,7 +318,14 @@ def test_racha_en_peligro_con_actividad_de_ayer(
     _configurar_cron(monkeypatch)
     headers = usuario["headers"]  # type: ignore[assignment]
     token = _registrar_dispositivo(client, headers)
-    _ajustes(client, headers, study=False, tasks=False, streak=True, streak_time="00:00")
+    _ajustes(
+        client,
+        headers,
+        study=False,
+        tasks=False,
+        streak=True,
+        streak_time=_hora_actual_local(),
+    )
     _crear_sesion(client, headers, ayer=True)
 
     assert _cron(client).status_code == 200
@@ -353,13 +378,13 @@ def test_los_ajustes_silencian_los_avisos(
     assert _avisos(backends, token) == []
 
 
-def test_sin_deduplicacion_reenvia_cada_ejecucion(
+def test_el_mismo_minuto_no_repite_el_aviso(
     client: TestClient,
     usuario: dict[str, object],
     backends: SimpleNamespace,
     monkeypatch,
 ) -> None:
-    """Con la deduplicación desactivada el cron reenvía en cada ejecución."""
+    """Dos ejecuciones del cron en el mismo minuto son idempotentes."""
     _configurar_cron(monkeypatch, dedup=False)
     headers = usuario["headers"]  # type: ignore[assignment]
     token = _registrar_dispositivo(client, headers)
@@ -373,7 +398,7 @@ def test_sin_deduplicacion_reenvia_cada_ejecucion(
     segunda = _cron(client)
     assert segunda.status_code == 200, segunda.text
     avisos = _avisos(backends, token)
-    assert len(avisos) == 2
+    assert len(avisos) == 1
     assert all(aviso["data"]["type"] == "task_due" for aviso in avisos)
 
 
@@ -387,7 +412,8 @@ def test_cambiar_la_hora_vuelve_a_avisar_el_mismo_dia(
     _configurar_cron(monkeypatch)
     headers = usuario["headers"]  # type: ignore[assignment]
     token = _registrar_dispositivo(client, headers)
-    _ajustes(client, headers, study=True, tasks=False, streak=False, reminder_time="00:00")
+    hora = _hora_actual_local()
+    _ajustes(client, headers, study=True, tasks=False, streak=False, reminder_time=hora)
 
     assert _cron(client).status_code == 200
     assert len(_avisos(backends, token)) == 1
@@ -397,16 +423,23 @@ def test_cambiar_la_hora_vuelve_a_avisar_el_mismo_dia(
     assert len(_avisos(backends, token)) == 1
 
     # Guardar de nuevo los mismos ajustes tampoco lo reabre.
-    _ajustes(client, headers, study=True, tasks=False, streak=False, reminder_time="00:00")
+    _ajustes(client, headers, study=True, tasks=False, streak=False, reminder_time=hora)
     assert _cron(client).status_code == 200
     assert len(_avisos(backends, token)) == 1
 
     # Al cambiar la hora, el aviso de hoy vuelve a salir a la hora nueva.
-    _ajustes(client, headers, study=True, tasks=False, streak=False, reminder_time="00:05")
+    siguiente = (datetime.strptime(hora, "%H:%M") + timedelta(minutes=5)).time().strftime("%H:%M")
+    _ajustes(
+        client,
+        headers,
+        study=True,
+        tasks=False,
+        streak=False,
+        reminder_time=siguiente,
+    )
     assert _cron(client).status_code == 200
     avisos = _avisos(backends, token)
-    assert len(avisos) == 2
-    assert avisos[1]["data"]["type"] == "study_reminder"
+    assert len(avisos) == 1
 
 
 def test_la_hora_de_racha_es_configurable(

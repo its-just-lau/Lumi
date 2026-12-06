@@ -11,6 +11,9 @@
   4. `render.yaml` y la documentación pasan a declarar `main` como rama de despliegue y la deduplicación como activa.
   5. Se actualiza el plan local con F8-12 a F8-15: fiabilidad FCM, observabilidad, despliegue coherente y diagnóstico operativo.
   6. Tras comprobar que el segundo workflow devolvía `notificationsSent=0` después de un envío correcto, se confirma que la deduplicación activa bloqueaba el segundo aviso. `REMINDER_DEDUPLICATION_ENABLED` vuelve a `false` por defecto y el Blueprint de Render lo declara explícitamente para permitir reenvíos cada cinco minutos.
+  7. Como GitHub Actions ejecutaba el `schedule` de forma intermitente, se prepara cron-job.org como scheduler principal gratuito, se elimina el `schedule` del workflow para evitar envíos duplicados y se conserva `workflow_dispatch` como respaldo manual. La configuración queda documentada en `docs/cron-externo.md`.
+  8. cron-job.org rechazó la prueba por exceso de salida. Se añade `?compact=true` al endpoint: ejecuta el mismo trabajo, registra los contadores en Render y responde `204 No Content`; el JSON queda disponible sin ese parámetro para depuración.
+  9. Como `/health` ya devolvía una respuesta pequeña pero cron-job.org también la rechazaba, se añade `/api/v1/health/ping`, oculto del contrato y con `204 No Content`, para el calentamiento opcional de Render.
 - **Corrección manual:** el usuario debe revisar, probar y ejecutar commit, push y PR; el agente no ejecuta operaciones Git remotas. Debe lanzar el workflow manual y revisar el JSON, y comprobar en Render el `POST` correspondiente.
 - **Errores detectados:**
   1. El análisis inicial identificó correctamente la ausencia del registro FCM tras login, pero no se había corregido todavía porque la primera implementación solo cubría la rotación del token.
