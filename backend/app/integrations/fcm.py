@@ -69,10 +69,13 @@ class FirebasePushSender:
     def send(self, *, token: str, title: str, body: str, data: dict[str, str]) -> None:
         from firebase_admin import messaging
 
+        # Mensaje data-only: así Android no lo dibuja automáticamente en
+        # segundo plano con el icono de la aplicación. La app construye todas
+        # las notificaciones y puede aplicar su icono grande local.
+        payload = {**data, "title": title, "body": body}
         message = messaging.Message(
             token=token,
-            notification=messaging.Notification(title=title, body=body),
-            data=data,
+            data=payload,
             android=messaging.AndroidConfig(priority="high"),
         )
         try:

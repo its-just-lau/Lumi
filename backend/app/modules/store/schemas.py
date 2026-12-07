@@ -17,6 +17,7 @@ class StoreItemOut(CamelResponse):
     """Artículo del catálogo."""
 
     id: uuid.UUID
+    code: str
     name: str
     description: str | None = None
     price_gems: int = Field(ge=0)
@@ -31,9 +32,14 @@ class StoreItemsResponse(CamelResponse):
 
 
 class InventoryItemOut(CamelResponse):
-    """Cantidad poseída de un artículo."""
+    """Cantidad poseída de un artículo.
+
+    `code` permite a la app reconocer el artículo sin depender de su UUID
+    (por ejemplo, para los avatares que no se venden en la tienda).
+    """
 
     item_id: uuid.UUID
+    code: str
     quantity: int = Field(ge=0)
 
 

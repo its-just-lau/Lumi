@@ -54,9 +54,13 @@ class UserRepository(
     suspend fun updateProfile(
         etag: String,
         name: String?,
-        timeZone: String? = null
+        timeZone: String? = null,
+        avatarId: String? = null
     ): Result<ProfileWithEtag> = safe {
-        val response = userService.updateProfile(etag, UpdateProfileRequest(name, timeZone))
+        val response = userService.updateProfile(
+            etag,
+            UpdateProfileRequest(name, timeZone, avatarId)
+        )
         val profile = response.bodyOrThrow()
         ProfileWithEtag(
             profile = profile,

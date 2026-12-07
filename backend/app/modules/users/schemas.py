@@ -13,6 +13,7 @@ class UpdateProfileRequest(CamelModel):
 
     name: str | None = Field(default=None, min_length=1, max_length=120)
     time_zone: TimeZone | None = None
+    avatar_id: str | None = Field(default=None, min_length=1, max_length=60)
 
     @field_validator("name")
     @classmethod
