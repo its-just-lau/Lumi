@@ -65,7 +65,7 @@ def test_la_semilla_es_idempotente(esquema_migrado: str) -> None:
         "subjects": 4,
         "tasks": 8,
         "subtasks": 11,
-        "store_items": 4,
+        "store_items": 15,
         "achievements": 9,
         "user_achievements": 2,
     }

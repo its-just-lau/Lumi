@@ -486,6 +486,15 @@
     <string name="avatar_fox">Fox</string>
     <string name="avatar_sunflower">Sunflower</string>
     <string name="avatar_explorer">Explorer</string>
+    <string name="lumi_de_fiesta">Party Lumi</string>
+    <string name="lumi_con_lentes_de_sol">Lumi with sunglasses</string>
+    <string name="lumi_con_audifonos">Lumi with headphones</string>
+    <string name="lumi_con_gorro">Lumi with beanie</string>
+    <string name="lumi_detective">Detective Lumi</string>
+    <string name="lumi_con_gorra">Lumi with cap</string>
+    <string name="lumi_con_mono">Lumi with bow</string>
+    <string name="lumi_pirata">Pirate Lumi</string>
+    <string name="lumi_con_lentes_redondos">Lumi with round glasses</string>
     <string name="language">Language</string>
     <string name="language_unavailable">Change the language from your device settings.</string>
     <string name="mascot_loading">Loading…</string>

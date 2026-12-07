@@ -7,6 +7,7 @@ import com.lumi.app.data.repositories.ProgressRepository
 import com.lumi.app.data.repositories.SubjectRepository
 import com.lumi.app.data.repositories.TaskRepository
 import com.lumi.app.data.repositories.UserRepository
+import com.lumi.app.data.repositories.StoreRepository
 import com.lumi.app.features.tasks.isCompleted
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -16,6 +17,7 @@ import kotlinx.coroutines.launch
 data class ProfileData(
     val name: String = "",
     val email: String = "",
+    val avatarId: String = "avatar_default",
     val streakDays: Int = 0,
     val totalXp: Int = 0,
     val gems: Int = 0,
@@ -23,15 +25,19 @@ data class ProfileData(
     val studyHours: Int = 0,
     val completedLessons: Int = 0,
     val completedTasks: Int = 0,
+    val ownedAvatarCodes: Set<String> = setOf("avatar_default"),
     // Minutos estudiados en cada uno de los últimos 7 días
     val weeklyMinutes: List<Int> = List(7) { 0 }
 )
+
+private const val DEFAULT_AVATAR_CODE = "avatar_default"
 
 class ProfileViewModel(
     private val userRepository: UserRepository,
     private val progressRepository: ProgressRepository,
     private val subjectRepository: SubjectRepository,
-    private val taskRepository: TaskRepository
+    private val taskRepository: TaskRepository,
+    private val storeRepository: StoreRepository
 ) : ViewModel() {
 
     private val _data = MutableStateFlow(ProfileData())
@@ -41,7 +47,11 @@ class ProfileViewModel(
     fun load() {
         viewModelScope.launch {
             userRepository.getProfile().onSuccess { user ->
-                _data.value = _data.value.copy(name = user.name, email = user.email)
+                _data.value = _data.value.copy(
+                    name = user.name,
+                    email = user.email,
+                    avatarId = user.avatarId ?: DEFAULT_AVATAR_CODE
+                )
             }
         }
 
@@ -82,6 +92,32 @@ class ProfileViewModel(
                 )
             }
         }
+
+        viewModelScope.launch {
+            val codes = storeRepository.getInventory()
+                .getOrElse { emptyList() }
+                .filter { it.quantity > 0 }
+                .mapNotNull { it.code }
+                .filter { it.startsWith("avatar_") }
+                .toSet() + "avatar_default"
+            _data.value = _data.value.copy(ownedAvatarCodes = codes)
+        }
+    }
+
+    fun setAvatar(code: String) {
+        viewModelScope.launch {
+            userRepository.getProfileWithEtag().getOrNull()?.let { current ->
+                current.etag?.let { etag ->
+                    userRepository.updateProfile(etag, null, avatarId = code)
+                        .onSuccess { updated ->
+                            _data.value = _data.value.copy(
+                                avatarId = updated.profile.avatarId ?: DEFAULT_AVATAR_CODE
+                            )
+                        }
+                }
+            }
+        }
+
     }
 }
 
@@ -89,7 +125,8 @@ class ProfileViewModelFactory(
     private val userRepository: UserRepository,
     private val progressRepository: ProgressRepository,
     private val subjectRepository: SubjectRepository,
-    private val taskRepository: TaskRepository
+    private val taskRepository: TaskRepository,
+    private val storeRepository: StoreRepository
 ) : ViewModelProvider.Factory {
 
     @Suppress("UNCHECKED_CAST")
@@ -99,7 +136,8 @@ class ProfileViewModelFactory(
                 userRepository,
                 progressRepository,
                 subjectRepository,
-                taskRepository
+                taskRepository,
+                storeRepository
             ) as T
         }
 

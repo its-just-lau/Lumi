@@ -9,4 +9,6 @@
     <color name="white">#FFFFFFFF</color>
     <!-- Color de marca para el icono de las notificaciones (amarillo Lumi). -->
     <color name="lumi_notification">#FFF2B900</color>
+    <!-- Fondo del icono adaptativo de la app (igual al amarillo de App.png). -->
+    <color name="ic_launcher_background">#FFF6CA05</color>
 </resources>

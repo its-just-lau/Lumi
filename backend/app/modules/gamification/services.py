@@ -6,6 +6,7 @@ import uuid
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any, Literal
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.modules.auth.entities import User
@@ -44,10 +45,17 @@ from app.modules.gamification.schemas import (
     WeeklyProgress,
 )
 from app.modules.learning.entities import LessonProgress, QuizAttempt
+from app.modules.store.entities import Inventory, StoreItem
 from app.modules.study.entities import StudySession
 from app.modules.tasks.entities import Task
 from app.modules.users.entities import UserPreference
 from app.shared.rewards import RewardReason, RewardResultOut, StreakOut, WalletOut
+
+# Cada logro puede entregar su propio avatar. Los avatares regalados no se
+# venden: viven en el inventario y no aparecen en el catálogo de la tienda.
+AVATAR_POR_LOGRO: dict[str, str] = {
+    "first_task": "avatar_primeros_pasos",
+}
 
 
 def _wallet_out(wallet: Any) -> WalletOut:
@@ -406,6 +414,22 @@ class RewardService:
             )
             if current >= achievement.target:
                 self.achievement_repo.save_unlock(user.id, achievement.id, now)
+                avatar_code = AVATAR_POR_LOGRO.get(achievement.code)
+                if avatar_code is not None:
+                    regalo = self.session.scalar(
+                        select(StoreItem).where(StoreItem.code == avatar_code)
+                    )
+                    if regalo is not None:
+                        owned = self.session.scalar(
+                            select(Inventory).where(
+                                Inventory.user_id == user.id,
+                                Inventory.item_id == regalo.id,
+                            )
+                        )
+                        if owned is None:
+                            self.session.add(
+                                Inventory(user_id=user.id, item_id=regalo.id, quantity=1)
+                            )
         self.session.flush()
 
     def achievements(self, user: User) -> AchievementPage:

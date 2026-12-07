@@ -239,6 +239,49 @@ def test_perfil_con_if_match(client: TestClient) -> None:
     assert missing.json()["code"] == "VALIDATION_ERROR"
 
 
+def test_perfil_avatares(client: TestClient) -> None:
+    body = _register(client)
+    headers = _auth(body["accessToken"])
+
+    assert body["user"]["avatarId"] == "avatar_default"
+
+    profile = client.get("/api/v1/users/me", headers=headers)
+    assert profile.status_code == 200
+    assert profile.json()["avatarId"] == "avatar_default"
+
+    mismo = client.put(
+        "/api/v1/users/me",
+        headers={**headers, "If-Match": profile.headers["ETag"]},
+        json={"avatarId": "avatar_default"},
+    )
+    assert mismo.status_code == 200
+    assert mismo.json()["avatarId"] == "avatar_default"
+
+    sin_inventario = client.put(
+        "/api/v1/users/me",
+        headers={**headers, "If-Match": mismo.headers["ETag"]},
+        json={"avatarId": "avatar_fiesta"},
+    )
+    assert sin_inventario.status_code == 403
+    assert sin_inventario.json()["code"] == "AVATAR_NOT_OWNED"
+
+    sin_regalo = client.put(
+        "/api/v1/users/me",
+        headers={**headers, "If-Match": mismo.headers["ETag"]},
+        json={"avatarId": "avatar_primeros_pasos"},
+    )
+    assert sin_regalo.status_code == 403
+    assert sin_regalo.json()["code"] == "AVATAR_NOT_OWNED"
+
+    inexistente = client.put(
+        "/api/v1/users/me",
+        headers={**headers, "If-Match": mismo.headers["ETag"]},
+        json={"avatarId": "avatar_no_existe"},
+    )
+    assert inexistente.status_code == 422
+    assert inexistente.json()["code"] == "INVALID_AVATAR"
+
+
 def test_preferencias_parciales_conservan_lo_no_enviado(client: TestClient) -> None:
     body = _register(client)
     headers = _auth(body["accessToken"])

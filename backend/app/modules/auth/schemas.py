@@ -83,6 +83,7 @@ class UserResponse(CamelModel):
     name: str
     email: EmailStr
     time_zone: str
+    avatar_id: str = "avatar_default"
     version: int
 
 

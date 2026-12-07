@@ -1,5 +1,6 @@
 package com.lumi.app.features.store
 
+import android.graphics.BitmapFactory
 import com.lumi.app.core.components.LumiEmoji
 import com.lumi.app.mascot.MascotCelebration
 import com.lumi.app.mascot.LumiAnimations
@@ -7,7 +8,9 @@ import com.lumi.app.mascot.MascotImage
 import com.lumi.app.core.components.LumiIcon
 import com.lumi.app.core.components.LumiIconKind
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,9 +22,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
@@ -41,14 +48,28 @@ private data class StoreOffer(
     val description: String,
     val price: Int? = null,
     val status: String? = null,
-    // Id del artículo en el catálogo del servidor (null en ofertas informativas)
-    val itemId: String? = null
+    // Id del artÃ­culo en el catÃ¡logo del servidor (null en ofertas informativas)
+    val itemId: String? = null,
+    // CÃ³digo del avatar cuando la oferta es una imagen recortada de lumi_perfiles
+    val avatarCode: String? = null
 )
 
 private data class GemPack(
     val emoji: String,
     val amount: String,
     val price: String
+)
+
+private val PROFILE_SHEET_POSITIONS = mapOf(
+    "avatar_fiesta" to (0 to 0),
+    "avatar_lentes_sol" to (1 to 0),
+    "avatar_audifonos" to (2 to 0),
+    "avatar_gorro" to (0 to 1),
+    "avatar_detective" to (1 to 1),
+    "avatar_gorra" to (2 to 1),
+    "avatar_mono" to (0 to 2),
+    "avatar_pirata" to (1 to 2),
+    "avatar_lentes_redondos" to (2 to 2)
 )
 
 @Composable
@@ -117,7 +138,7 @@ fun StoreScreen(
         )
     )
 
-    // Catálogo real del servidor, separado por tipo de artículo
+    // CatÃ¡logo real del servidor, separado por tipo de artÃ­culo
     val catalogOffers = store.items.map { item ->
         val owned = store.inventory[item.id] ?: 0
         StoreOffer(
@@ -126,7 +147,8 @@ fun StoreScreen(
             description = item.description.orEmpty(),
             price = item.priceGems,
             status = if (owned > 0) stringResource(R.string.en_inventario, owned) else null,
-            itemId = item.id
+            itemId = item.id,
+            avatarCode = item.code?.takeIf { it.startsWith("avatar_") }
         ) to item
     }
 
@@ -192,7 +214,7 @@ fun StoreScreen(
                 }
             }
 
-            // DÍAS DE RACHA
+            // DÃAS DE RACHA
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 StoreSectionHeading(stringResource(R.string.dias_de_racha_2))
                 if (streakItems.isEmpty()) EmptyStoreText(store.loaded)
@@ -235,7 +257,7 @@ fun StoreScreen(
                 }
             }
 
-            // CÓDIGO PROMOCIONAL
+            // CÃ“DIGO PROMOCIONAL
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 StoreSectionHeading(stringResource(R.string.codigo_promocional))
                 Card(
@@ -378,6 +400,33 @@ private fun StoreSectionHeading(
 }
 
 @Composable
+private fun StoreOfferIcon(offer: StoreOffer, emojiSize: Dp) {
+    val context = LocalContext.current
+    offer.avatarCode?.let { code ->
+        PROFILE_SHEET_POSITIONS[code]?.let { (column, row) ->
+            val sheet = remember(context) {
+                BitmapFactory.decodeResource(
+                    context.resources,
+                    R.drawable.lumi_perfiles
+                ).asImageBitmap()
+            }
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val cellSize = sheet.width / 3
+                drawImage(
+                    image = sheet,
+                    srcOffset = IntOffset(column * cellSize, row * cellSize),
+                    srcSize = IntSize(cellSize, cellSize),
+                    dstSize = IntSize(size.width.toInt(), size.height.toInt())
+                )
+            }
+            return
+        }
+    }
+
+    LumiEmoji(offer.emoji, size = emojiSize)
+}
+
+@Composable
 private fun SpecialOfferCard(offer: StoreOffer) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -397,7 +446,7 @@ private fun SpecialOfferCard(offer: StoreOffer) {
                     .background(LumiColors.Cream),
                 contentAlignment = Alignment.Center
             ) {
-                LumiEmoji(offer.emoji, size = 34.dp)
+                StoreOfferIcon(offer, emojiSize = 34.dp)
             }
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
@@ -450,7 +499,7 @@ private fun StoreItemRow(
                     .background(LumiColors.Cream),
                 contentAlignment = Alignment.Center
             ) {
-                LumiEmoji(offer.emoji, size = 36.dp)
+                StoreOfferIcon(offer, emojiSize = 36.dp)
             }
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
@@ -529,12 +578,26 @@ internal fun isStreakItem(item: StoreItemResponse): Boolean {
 }
 
 private fun storeEmoji(item: StoreItemResponse): String {
+    if (item.code?.startsWith("avatar_") == true) {
+        return when (item.code) {
+            "avatar_fiesta" -> "🎉"
+            "avatar_lentes_sol" -> "😎"
+            "avatar_audifonos" -> "🎧"
+            "avatar_gorro" -> "🧢"
+            "avatar_detective" -> "🕵️"
+            "avatar_gorra" -> "🚀"
+            "avatar_mono" -> "🎀"
+            "avatar_pirata" -> "🏴‍☠️"
+            "avatar_lentes_redondos" -> "🤓"
+            else -> "👩🏻‍💻"
+        }
+    }
     val text = "${item.type.orEmpty()} ${item.name}".lowercase()
     return when {
         isStreakItem(item) -> "🛡️"
         "xp" in text || "boost" in text || "multiplic" in text -> "🧪"
         "time" in text || "tiempo" in text -> "⏱️"
-        else -> "🎁"
+        else -> "🧪"
     }
 }
 

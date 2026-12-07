@@ -13,10 +13,11 @@ service-account*.json
 # google-services.json sí se versiona: son identificadores públicos del proyecto
 # Firebase y el plugin de Gradle lo necesita para compilar (también en CI).
 
-# Markdown: solo README se versiona (y docs/ia por excepción)
+# Markdown: solo README y la documentación acordada se versionan
 *.md
 !README.md
 !backend/README.md
+!docs/avatares.md
 !docs/ia/
 !docs/ia/*.md
 reportes/

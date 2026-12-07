@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.PendingIntent
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -33,13 +34,10 @@ class LumiMessagingService : FirebaseMessagingService() {
         }
     }
 
-    /**
-     * El backend envía `notification` + `data`, así que en segundo plano el
-     * sistema muestra el aviso solo. En primer plano hay que dibujarlo aquí.
-     */
+    /** Dibuja también los mensajes data-only recibidos en segundo plano. */
     override fun onMessageReceived(message: RemoteMessage) {
-        val title = message.notification?.title ?: return
-        val body = message.notification?.body ?: return
+        val title = message.notification?.title ?: message.data["title"] ?: return
+        val body = message.notification?.body ?: message.data["body"] ?: return
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
@@ -59,8 +57,11 @@ class LumiMessagingService : FirebaseMessagingService() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
+        val largeIcon = BitmapFactory.decodeResource(resources, R.drawable.notification_large)
+
         val notification = NotificationCompat.Builder(this, NotificationChannels.RECORDATORIOS)
             .setSmallIcon(R.drawable.ic_notification)
+            .setLargeIcon(largeIcon)
             .setColor(ContextCompat.getColor(this, R.color.lumi_notification))
             .setContentTitle(title)
             .setContentText(body)
