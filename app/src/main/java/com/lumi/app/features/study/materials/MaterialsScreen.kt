@@ -105,6 +105,16 @@ fun MaterialsScreen(
     var localError by remember { mutableStateOf<String?>(null) }
     var deleteTarget by remember { mutableStateOf<MaterialResponse?>(null) }
 
+    fun resetMaterialForm() {
+        showForm = false
+        useText = true
+        titleText = ""
+        contentText = ""
+        pickedPdf = null
+        localError = null
+        viewModel.resetOperationState()
+    }
+
     BackHandler { onBack() }
 
     LaunchedEffect(Unit) {
@@ -121,13 +131,8 @@ fun MaterialsScreen(
     // Al guardar o eliminar con éxito se cierran los diálogos
     LaunchedEffect(operationState) {
         if (operationState is MaterialOperationState.Success) {
-            showForm = false
+            resetMaterialForm()
             deleteTarget = null
-            titleText = ""
-            contentText = ""
-            pickedPdf = null
-            localError = null
-            viewModel.resetOperationState()
         }
     }
 
@@ -185,8 +190,7 @@ fun MaterialsScreen(
                 LumiButton(
                     text = "+",
                     onClick = {
-                        viewModel.resetOperationState()
-                        localError = null
+                        resetMaterialForm()
                         showForm = true
                     },
                     modifier = Modifier.width(55.dp)
@@ -249,8 +253,7 @@ fun MaterialsScreen(
         AlertDialog(
             onDismissRequest = {
                 if (!isLoading) {
-                    showForm = false
-                    viewModel.resetOperationState()
+                    resetMaterialForm()
                 }
             },
             title = {
@@ -356,8 +359,7 @@ fun MaterialsScreen(
                 TextButton(
                     enabled = !isLoading,
                     onClick = {
-                        showForm = false
-                        viewModel.resetOperationState()
+                        resetMaterialForm()
                     }
                 ) {
                     Text(stringResource(R.string.cancelar))

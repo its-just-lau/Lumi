@@ -124,7 +124,7 @@ alembic downgrade base        # borra el esquema (solo desarrollo)
 alembic revision --autogenerate -m "describe el cambio"
 ```
 
-La migración inicial está en `alembic/versions/8eb960bc77f1_esquema_inicial.py`. Crea las tablas de autenticación, perfil, núcleo académico, tienda y logros. El correo de `users` es único sin distinguir mayúsculas mediante el índice `uq_users_email_lower`. La migración de la Fase 4 (`b1f4c7d2e9a3_fase4_nucleo_academico.py`) agrega `study_sessions` e `idempotency_keys` y los índices `(user_id, updated_at, id)` que usan las listas sincronizables. La Fase 5 (`c7d2e9a4f6b1_fase5_gamificacion.py`) añade billetera, libro mayor, racha, inventario y compras. La Fase 6 (`d9e1f4b7c2a5_fase6_materiales.py`) añade `materials`, `processing_jobs`, `lesson_progress`, `flashcard_reviews` y `quiz_attempts`, y amplía el `CHECK` de `wallet_transactions` con `lesson_reward` y `quiz_reward`.
+La migración inicial está en `alembic/versions/8eb960bc77f1_esquema_inicial.py`. Crea las tablas de autenticación, perfil, núcleo académico, tienda y logros. El correo de `users` es único sin distinguir mayúsculas mediante el índice `uq_users_email_lower`. La migración de la Fase 4 (`b1f4c7d2e9a3_fase4_nucleo_academico.py`) agrega `study_sessions` e `idempotency_keys` y los índices `(user_id, updated_at, id)` que usan las listas sincronizables. La Fase 5 (`c7d2e9a4f6b1_fase5_gamificacion.py`) añade billetera, libro mayor, racha, inventario y compras. La Fase 6 (`d9e1f4b7c2a5_fase6_materiales.py`) añade `materials`, `processing_jobs`, `lesson_progress`, `flashcard_reviews` y `quiz_attempts`, y amplía el `CHECK` de `wallet_transactions` con `lesson_reward` y `quiz_reward`. La Fase 9 (`c8e4a6b2d9f1_avatares_perfil.py`) añade `users.avatar_id` y siembra los 11 avatares del catálogo con `ON CONFLICT (code) DO NOTHING`; su `downgrade` no borra artículos que ya tengan compras o inventario. El paso `d1f5b8c4e2a7_avatar_primeros_pasos.py` renombra el avatar de regalo de `avatar_regalo` a `avatar_primeros_pasos` sin cambiar su UUID, para que las bases donde ya se aplicó la migración anterior conserven inventario y compras.
 
 ### Modelo de datos
 
@@ -641,11 +641,18 @@ Estos valores están **pendientes de confirmación con el equipo**. Se implement
 
 ### Tienda e inventario
 
-- `GET /store/items` lista el catálogo activo ordenado por precio. El catálogo lo siembra `scripts/seed_demo.py` (4 artículos de 60, 80, 100 y 250 gemas); no hay endpoint de administración.
+- `GET /store/items` lista el catálogo activo ordenado por precio. Cada artículo incluye `code`, un identificador estable que usa la app para reconocerlo. El catálogo lo siembran `scripts/seed_demo.py` (4 artículos de 60, 80, 100 y 250 gemas) y la migración de avatares (9 avatares de 5 gemas); no hay endpoint de administración.
 - `POST /store/purchases` exige `Idempotency-Key` y bloquea la fila de la billetera (`SELECT ... FOR UPDATE`) antes de descontar. Si no alcanza responde `422 INSUFFICIENT_GEMS` con `details.required` y `details.available`; en ese caso no descuenta, no crea la compra y no entrega inventario.
 - La compra guarda el precio unitario del momento (`unit_price_gems`) y el total (`total_gems`). Repetir la misma llave con el mismo cuerpo devuelve la misma compra; con otro cuerpo responde `409 CONFLICT` (`IDEMPOTENCY_KEY_REUSED`).
-- `GET /store/inventory` solo devuelve artículos con cantidad mayor que cero. `POST /store/inventory/{itemId}/use` exige `Idempotency-Key`, descuenta unidades y registra el uso con el efecto del artículo; si no hay unidades responde `422 VALIDATION_ERROR` sin modificar el inventario.
+- `GET /store/inventory` solo devuelve artículos con cantidad mayor que cero e incluye `itemId`, `code` y `quantity`. `POST /store/inventory/{itemId}/use` exige `Idempotency-Key`, descuenta unidades y registra el uso con el efecto del artículo; si no hay unidades responde `422 VALIDATION_ERROR` sin modificar el inventario.
 - **Concurrencia:** dos compras simultáneas con saldo para una sola unidad dan una `200` y una `422`, nunca un saldo negativo. Está cubierto por una prueba de integración con dos hilos.
+
+### Avatares de perfil (Fase 9)
+
+- `users.avatar_id` guarda el código del avatar elegido; toda cuenta nace con `avatar_default`. El perfil devuelve `avatarId` y `PUT /users/me` lo acepta con `If-Match`.
+- `avatar_default` siempre está disponible y `avatar_primeros_pasos` se entrega al desbloquear `first_task` (“Primera tarea”); se puede usar solo cuando está en el inventario. Ninguno de los dos aparece en el catálogo de la tienda.
+- Los nueve avatares restantes se compran a 5 gemas y solo se pueden seleccionar si están en el inventario. Un código inexistente responde `422 INVALID_AVATAR`; uno no comprado responde `403 AVATAR_NOT_OWNED`.
+- Las imágenes viven en la app Android (`app/src/main/res/drawable-nodpi/`); el backend solo guarda el código. Los nombres de archivo están en `docs/avatares.md`.
 
 ## Materiales y aprendizaje con IA (Fase 6)
 

@@ -486,6 +486,15 @@
     <string name="avatar_fox">Zorrito</string>
     <string name="avatar_sunflower">Girasol</string>
     <string name="avatar_explorer">Explorador</string>
+    <string name="lumi_de_fiesta">Lumi de fiesta</string>
+    <string name="lumi_con_lentes_de_sol">Lumi con lentes de sol</string>
+    <string name="lumi_con_audifonos">Lumi con audífonos</string>
+    <string name="lumi_con_gorro">Lumi con gorro</string>
+    <string name="lumi_detective">Lumi detective</string>
+    <string name="lumi_con_gorra">Lumi con gorra</string>
+    <string name="lumi_con_mono">Lumi con moño</string>
+    <string name="lumi_pirata">Lumi pirata</string>
+    <string name="lumi_con_lentes_redondos">Lumi con lentes redondos</string>
     <string name="language">Idioma</string>
     <string name="language_unavailable">Cambia el idioma desde los ajustes de tu dispositivo.</string>
     <string name="mascot_loading">Cargando…</string>

@@ -39,6 +39,9 @@ class User(Base, TimestampMixin, VersionMixin, SoftDeleteMixin):
     )
     locale: Mapped[str] = mapped_column(String(5), nullable=False, default="es")
     time_zone: Mapped[str] = mapped_column(String(64), nullable=False, default="UTC")
+    avatar_id: Mapped[str] = mapped_column(
+        String(60), nullable=False, default="avatar_default", server_default="avatar_default"
+    )
 
     # El correo es único sin distinguir mayúsculas: la app y el contrato tratan
     # `Alumno@Lumi.mx` y `alumno@lumi.mx` como la misma cuenta.

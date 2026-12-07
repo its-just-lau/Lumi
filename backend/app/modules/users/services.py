@@ -5,12 +5,14 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.errors import ApiError
 from app.core.etag import parse_if_match
 from app.modules.auth.entities import User
 from app.modules.auth.repositories import RefreshTokenRepository
+from app.modules.store.entities import Inventory, StoreItem
 from app.modules.users.repositories import PreferenceRepository, ProfileRepository
 from app.modules.users.schemas import (
     PreferencesResponse,
@@ -36,11 +38,25 @@ class UserService:
     ) -> User:
         """Aplica el cambio si el `If-Match` coincide con la versión actual."""
         expected_version = parse_if_match(if_match)
+        if payload.avatar_id is not None:
+            item = self.session.scalar(select(StoreItem).where(StoreItem.code == payload.avatar_id))
+            if item is None or item.type.value != "avatar":
+                raise ApiError(422, "INVALID_AVATAR")
+            if payload.avatar_id != "avatar_default":
+                owned = self.session.scalar(
+                    select(Inventory.quantity).where(
+                        Inventory.user_id == user.id,
+                        Inventory.item_id == item.id,
+                    )
+                )
+                if not owned:
+                    raise ApiError(403, "AVATAR_NOT_OWNED")
         updated = self.profiles.update(
             user.id,
             expected_version=expected_version,
             name=payload.name,
             time_zone=payload.time_zone,
+            avatar_id=payload.avatar_id,
         )
         if updated is None:
             current = self.session.get(User, user.id)

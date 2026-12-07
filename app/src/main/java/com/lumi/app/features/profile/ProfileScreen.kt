@@ -1,15 +1,18 @@
 package com.lumi.app.features.profile
 
+import android.graphics.BitmapFactory
 import com.lumi.app.core.components.LumiEmoji
 import com.lumi.app.mascot.LumiAnimations
 import com.lumi.app.mascot.MascotImage
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.Image
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.ChevronRight
@@ -27,10 +30,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.res.painterResource
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.lumi.app.LumiApp
 import com.lumi.app.core.components.LumiBottomBar
@@ -40,8 +51,21 @@ import androidx.compose.ui.res.stringResource
 import com.lumi.app.R
 
 private data class ProfileAvatar(
+    val code: String,
     val emoji: String,
     @androidx.annotation.StringRes val label: Int
+)
+
+private val PROFILE_SHEET_POSITIONS = mapOf(
+    "avatar_fiesta" to (0 to 0),
+    "avatar_lentes_sol" to (1 to 0),
+    "avatar_audifonos" to (2 to 0),
+    "avatar_gorro" to (0 to 1),
+    "avatar_detective" to (1 to 1),
+    "avatar_gorra" to (2 to 1),
+    "avatar_mono" to (0 to 2),
+    "avatar_pirata" to (1 to 2),
+    "avatar_lentes_redondos" to (2 to 2)
 )
 
 @Composable
@@ -49,13 +73,15 @@ fun ProfileScreen(
     onNavigate: (String) -> Unit
 ) {
     val container = LumiApp.container
+    val context = LocalContext.current
 
     val profileViewModel: ProfileViewModel = viewModel(
         factory = ProfileViewModelFactory(
             container.userRepository,
             container.progressRepository,
             container.subjectRepository,
-            container.taskRepository
+            container.taskRepository,
+            container.storeRepository
         )
     )
     val profile by profileViewModel.data.collectAsState()
@@ -75,17 +101,22 @@ fun ProfileScreen(
     val completedTasks = profile.completedTasks
 
     val avatars = listOf(
-        ProfileAvatar("👩🏻‍💻", R.string.avatar_student),
-        ProfileAvatar("🦎", R.string.avatar_lumi),
-        ProfileAvatar("📚", R.string.avatar_reading),
-        ProfileAvatar("🧑🏽‍🎓", R.string.avatar_graduation),
-        ProfileAvatar("🐱", R.string.avatar_kitten),
-        ProfileAvatar("🦊", R.string.avatar_fox),
-        ProfileAvatar("🌻", R.string.avatar_sunflower),
-        ProfileAvatar("🚀", R.string.avatar_explorer)
+        ProfileAvatar("avatar_default", "👩🏻‍💻", R.string.avatar_student),
+        ProfileAvatar("avatar_primeros_pasos", "🦎", R.string.avatar_lumi),
+        ProfileAvatar("avatar_fiesta", "🎉", R.string.lumi_de_fiesta),
+        ProfileAvatar("avatar_lentes_sol", "😎", R.string.lumi_con_lentes_de_sol),
+        ProfileAvatar("avatar_audifonos", "🎧", R.string.lumi_con_audifonos),
+        ProfileAvatar("avatar_gorro", "🧢", R.string.lumi_con_gorro),
+        ProfileAvatar("avatar_detective", "🕵️", R.string.lumi_detective),
+        ProfileAvatar("avatar_gorra", "🚀", R.string.lumi_con_gorra),
+        ProfileAvatar("avatar_mono", "🎀", R.string.lumi_con_mono),
+        ProfileAvatar("avatar_pirata", "🏴‍☠️", R.string.lumi_pirata),
+        ProfileAvatar("avatar_lentes_redondos", "🤓", R.string.lumi_con_lentes_redondos)
     )
 
-    var selectedAvatar by remember { mutableStateOf(avatars.first()) }
+    var selectedAvatar by remember(profile.avatarId) {
+        mutableStateOf(avatars.firstOrNull { it.code == profile.avatarId } ?: avatars.first())
+    }
     var showAvatarPicker by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -139,13 +170,10 @@ fun ProfileScreen(
                                 .clickable { showAvatarPicker = true },
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                text = selectedAvatar.emoji,
-                                fontSize = 55.sp
-                            )
+                            AvatarImage(selectedAvatar, context, 64.dp, 55.sp)
                         }
 
-                        // La insignia va fuera del círculo recortado para que no se corte
+                        // La insignia va fuera del cÃ­rculo recortado para que no se corte
                         Box(
                             modifier = Modifier
                                 .align(Alignment.BottomEnd)
@@ -242,7 +270,7 @@ fun ProfileScreen(
                 }
             }
 
-            // PROGRESO ACADÉMICO
+            // PROGRESO ACADÃ‰MICO
             Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
                 Text(
                     text = stringResource(R.string.mi_progreso),
@@ -309,7 +337,7 @@ fun ProfileScreen(
                             color = LumiColors.Dark.copy(alpha = 0.7f)
                         )
                         val dayLabels = listOf("L", "M", "M", "J", "V", "S", "D")
-                        // Barras proporcionales al día con más minutos de la semana
+                        // Barras proporcionales al dÃ­a con mÃ¡s minutos de la semana
                         val maxMinutes = (profile.weeklyMinutes.maxOrNull() ?: 0).coerceAtLeast(1)
                         val activity = profile.weeklyMinutes.map {
                             (it.toFloat() / maxMinutes).coerceIn(0.04f, 1f)
@@ -415,38 +443,42 @@ fun ProfileScreen(
                         fontSize = 13.sp,
                         color = LumiColors.Dark.copy(alpha = 0.7f)
                     )
-                    avatars.chunked(4).forEach { avatarRow ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly
-                        ) {
-                            avatarRow.forEach { avatar ->
-                                val isSelected = avatar == selectedAvatar
-                                Column(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(
-                                            if (isSelected) LumiColors.Cream
-                                            else LumiColors.White
+                    avatars
+                        .filter { it.code in profile.ownedAvatarCodes }
+                        .chunked(4)
+                        .forEach { avatarRow ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceEvenly
+                            ) {
+                                avatarRow.forEach { avatar ->
+                                    val isSelected = avatar == selectedAvatar
+                                    Column(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(
+                                                if (isSelected) LumiColors.Cream
+                                                else LumiColors.White
+                                            )
+                                            .clickable {
+                                                selectedAvatar = avatar
+                                                profileViewModel.setAvatar(avatar.code)
+                                                showAvatarPicker = false
+                                            }
+                                            .padding(8.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        AvatarImage(avatar, context, 40.dp, 30.sp)
+                                        Text(
+                                            text = stringResource(avatar.label),
+                                            fontSize = 10.sp,
+                                            color = LumiColors.Dark,
+                                            textAlign = TextAlign.Center
                                         )
-                                        .clickable {
-                                            selectedAvatar = avatar
-                                            showAvatarPicker = false
-                                        }
-                                        .padding(8.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    Text(avatar.emoji, fontSize = 30.sp)
-                                    Text(
-                                        text = stringResource(avatar.label),
-                                        fontSize = 10.sp,
-                                        color = LumiColors.Dark,
-                                        textAlign = TextAlign.Center
-                                    )
+                                    }
                                 }
                             }
                         }
-                    }
                 }
             },
             confirmButton = {
@@ -455,6 +487,49 @@ fun ProfileScreen(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun AvatarImage(
+    avatar: ProfileAvatar,
+    context: android.content.Context,
+    imageSize: Dp,
+    emojiSize: TextUnit
+) {
+    PROFILE_SHEET_POSITIONS[avatar.code]?.let { (column, row) ->
+        val sheet = remember(context) {
+            BitmapFactory.decodeResource(
+                context.resources,
+                R.drawable.lumi_perfiles
+            ).asImageBitmap()
+        }
+        Canvas(modifier = Modifier.size(imageSize)) {
+            val cellSize = sheet.width / 3
+            drawImage(
+                image = sheet,
+                srcOffset = IntOffset(column * cellSize, row * cellSize),
+                srcSize = IntSize(cellSize, cellSize),
+                dstSize = IntSize(size.width.toInt(), size.height.toInt())
+            )
+        }
+        return
+    }
+
+    val resourceId = remember(avatar.code) {
+        context.resources.getIdentifier(avatar.code, "drawable", context.packageName)
+    }
+    if (resourceId != 0) {
+        Image(
+            painter = painterResource(resourceId),
+            contentDescription = stringResource(avatar.label),
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .size(imageSize)
+                .clip(CircleShape)
+        )
+    } else {
+        Text(text = avatar.emoji, fontSize = emojiSize)
     }
 }
 

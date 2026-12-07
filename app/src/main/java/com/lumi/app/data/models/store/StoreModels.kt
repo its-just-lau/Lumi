@@ -4,6 +4,7 @@ import com.lumi.app.data.models.tasks.WalletResponse
 
 data class StoreItemResponse(
     val id: String,
+    val code: String? = null,
     val name: String,
     val description: String? = null,
     val priceGems: Int = 0,
@@ -12,6 +13,7 @@ data class StoreItemResponse(
 
 data class InventoryItemResponse(
     val itemId: String? = null,
+    val code: String? = null,
     val quantity: Int = 0
 )
 

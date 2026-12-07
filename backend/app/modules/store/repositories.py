@@ -68,6 +68,16 @@ class InventoryRepository:
             )
         )
 
+    def list_for_user_with_code(self, user_id: uuid.UUID) -> list[tuple[uuid.UUID, str, int]]:
+        """Inventario con el código estable del artículo, ordenado por código."""
+        rows = self.session.execute(
+            select(Inventory.item_id, StoreItem.code, Inventory.quantity)
+            .join(StoreItem, StoreItem.id == Inventory.item_id)
+            .where(Inventory.user_id == user_id, Inventory.quantity > 0)
+            .order_by(StoreItem.code)
+        )
+        return [(row[0], row[1], row[2]) for row in rows]
+
     def add(
         self,
         user_id: uuid.UUID,

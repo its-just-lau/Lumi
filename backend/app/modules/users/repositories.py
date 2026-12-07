@@ -26,6 +26,7 @@ class ProfileRepository:
         expected_version: int | None,
         name: str | None,
         time_zone: str | None,
+        avatar_id: str | None,
     ) -> User | None:
         """Actualiza de forma atómica solo si la versión sigue siendo la esperada.
 
@@ -38,6 +39,8 @@ class ProfileRepository:
             values["name"] = name
         if time_zone is not None:
             values["time_zone"] = time_zone
+        if avatar_id is not None:
+            values["avatar_id"] = avatar_id
 
         conditions = [User.id == user_id, User.deleted_at.is_(None)]
         if expected_version is not None:

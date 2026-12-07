@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Lumi API
-  version: 1.6.0
+  version: 1.7.0
   summary: Contrato REST de Lumi para Cliente Android y Backend
   description: |
     Especificación derivada del Contrato de API Lumi v1.3 (26 páginas).
@@ -1398,18 +1398,20 @@ components:
         user: {$ref: '#/components/schemas/User'}
     User:
       type: object
-      required: [id, name, email, timeZone]
+      required: [id, name, email, timeZone, avatarId]
       properties:
         id: {$ref: '#/components/schemas/UUID'}
         name: {type: string}
         email: {type: string, format: email}
         timeZone: {$ref: '#/components/schemas/TimeZone'}
+        avatarId: {type: string}
         version: {type: integer}
     UpdateProfileRequest:
       type: object
       properties:
         name: {type: string}
         timeZone: {$ref: '#/components/schemas/TimeZone'}
+        avatarId: {type: string}
     Preferences:
       type: object
       properties:
@@ -1754,6 +1756,7 @@ components:
       type: object
       properties:
         id: {$ref: '#/components/schemas/UUID'}
+        code: {type: string}
         name: {type: string}
         description: {type: string}
         priceGems: {type: integer}
@@ -1763,6 +1766,7 @@ components:
       type: object
       properties:
         itemId: {$ref: '#/components/schemas/UUID'}
+        code: {type: string}
         quantity: {type: integer, minimum: 0}
     PurchaseResponse:
       type: object

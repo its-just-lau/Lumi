@@ -2,6 +2,7 @@
 package com.lumi.app.features.home
 
 import com.lumi.app.core.components.LumiIcon
+import com.lumi.app.core.components.LumiAvatarImage
 import com.lumi.app.mascot.LumiAnimations
 import com.lumi.app.mascot.MascotImage
 import com.lumi.app.core.components.LumiIconKind
@@ -13,7 +14,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.ChevronLeft
@@ -79,6 +79,9 @@ fun HomeScreen(
     // Nombre real del usuario
     val userName by produceState("") {
         value = container.userRepository.getProfile().getOrNull()?.name.orEmpty()
+    }
+    val userAvatarId by produceState("avatar_default") {
+        value = container.userRepository.getProfile().getOrNull()?.avatarId ?: "avatar_default"
     }
 
     val statsViewModel: StatsViewModel = viewModel(
@@ -239,11 +242,9 @@ fun HomeScreen(
                         },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.AccountCircle,
-                        contentDescription = stringResource(R.string.ir_al_perfil),
-                        tint = LumiColors.YellowStrong,
-                        modifier = Modifier.size(52.dp)
+                    LumiAvatarImage(
+                        code = userAvatarId,
+                        size = 52.dp
                     )
 
                     Spacer(modifier = Modifier.width(8.dp))

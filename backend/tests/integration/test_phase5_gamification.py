@@ -63,7 +63,8 @@ def _cheapest_item(client: TestClient, headers: dict[str, str]) -> dict[str, Any
     assert response.status_code == 200, response.text
     items = response.json()["items"]
     assert items, "El catálogo de la tienda debe estar sembrado"
-    cheapest: dict[str, Any] = min(items, key=lambda item: item["priceGems"])
+    non_avatar = [item for item in items if item["type"] != "avatar"]
+    cheapest: dict[str, Any] = min(non_avatar, key=lambda item: item["priceGems"])
     return cheapest
 
 
@@ -194,6 +195,30 @@ def test_el_progreso_resume_tareas_y_desbloquea_el_primer_logro(
     assert logros["quiz_pass"]["progress"] == {"current": 0, "target": 1}
 
 
+def test_el_primer_logro_entrega_el_avatar_de_primeros_pasos(
+    client: TestClient,
+    usuario: dict[str, Any],
+    catalogo: dict[str, Any],
+) -> None:
+    headers = usuario["headers"]
+
+    _complete_task(client, headers, _create_task(client, headers))
+
+    inventario = client.get("/api/v1/store/inventory", headers=headers).json()["items"]
+    regalos = [row for row in inventario if row["code"] == "avatar_primeros_pasos"]
+    assert regalos, inventario
+    assert regalos[0]["quantity"] == 1
+
+    profile = client.get("/api/v1/users/me", headers=headers)
+    seleccionado = client.put(
+        "/api/v1/users/me",
+        headers={**headers, "If-Match": profile.headers["ETag"]},
+        json={"avatarId": "avatar_primeros_pasos"},
+    )
+    assert seleccionado.status_code == 200, seleccionado.text
+    assert seleccionado.json()["avatarId"] == "avatar_primeros_pasos"
+
+
 def test_comprar_sin_gemas_suficientes_no_descuenta_ni_entrega_inventario(
     client: TestClient,
     usuario: dict[str, Any],
@@ -234,7 +259,11 @@ def test_la_compra_es_idempotente_y_el_articulo_se_puede_usar(
     assert body["purchase"]["unitPriceGems"] == price
     assert body["purchase"]["totalGems"] == price
     assert body["wallet"]["gems"] == tareas * 10 - price
-    assert body["inventory"] == {"itemId": item["id"], "quantity": 1}
+    assert body["inventory"] == {
+        "itemId": item["id"],
+        "code": item["code"],
+        "quantity": 1,
+    }
 
     replay = _buy(client, headers, item["id"], key)
     assert replay.status_code == 200, replay.text
@@ -246,7 +275,9 @@ def test_la_compra_es_idempotente_y_el_articulo_se_puede_usar(
     assert distinta.json()["details"]["reason"] == "IDEMPOTENCY_KEY_REUSED"
 
     inventario = client.get("/api/v1/store/inventory", headers=headers).json()
-    assert inventario == {"items": [{"itemId": item["id"], "quantity": 1}]}
+    assert {
+        row["itemId"]: row["quantity"] for row in inventario["items"] if row["itemId"] == item["id"]
+    } == {item["id"]: 1}
     assert len(client.get("/api/v1/store/purchases", headers=headers).json()["items"]) == 1
 
     movimientos = client.get("/api/v1/wallet/transactions", headers=headers).json()["items"]
@@ -262,7 +293,11 @@ def test_la_compra_es_idempotente_y_el_articulo_se_puede_usar(
     )
     assert uso.status_code == 200, uso.text
     uso_body = uso.json()
-    assert uso_body["inventory"] == {"itemId": item["id"], "quantity": 0}
+    assert uso_body["inventory"] == {
+        "itemId": item["id"],
+        "code": item["code"],
+        "quantity": 0,
+    }
     assert uso_body["use"]["quantity"] == 1
     assert uso_body["effect"]["type"] == item["type"]
 
@@ -305,7 +340,8 @@ def test_las_compras_concurrentes_no_dejan_saldo_negativo(
     assert wallet["gems"] >= 0
     assert wallet["gems"] == tareas * 10 - item["priceGems"]
     inventario = client.get("/api/v1/store/inventory", headers=headers).json()["items"]
-    assert sum(row["quantity"] for row in inventario) == 1
+    purchased_quantity = next(row["quantity"] for row in inventario if row["itemId"] == item["id"])
+    assert purchased_quantity == 1
     assert len(client.get("/api/v1/store/purchases", headers=headers).json()["items"]) == 1
 
 

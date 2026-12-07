@@ -64,8 +64,8 @@ class StoreService:
     def get_inventory(self, user: User) -> InventoryResponse:
         return InventoryResponse(
             items=[
-                InventoryItemOut(item_id=row.item_id, quantity=row.quantity)
-                for row in self.inventory.list_for_user(user.id)
+                InventoryItemOut(item_id=item_id, code=code, quantity=quantity)
+                for item_id, code, quantity in self.inventory.list_for_user_with_code(user.id)
             ]
         )
 
@@ -132,7 +132,7 @@ class StoreService:
             "purchase": PurchaseOut.model_validate(purchase).model_dump(mode="json", by_alias=True),
             "wallet": _wallet_out(wallet).model_dump(mode="json", by_alias=True),
             "inventory": InventoryItemOut(
-                item_id=inventory.item_id, quantity=inventory.quantity
+                item_id=inventory.item_id, code=item.code, quantity=inventory.quantity
             ).model_dump(mode="json", by_alias=True),
         }
 
@@ -197,7 +197,7 @@ class StoreService:
         return {
             "use": InventoryUseOut.model_validate(use).model_dump(mode="json", by_alias=True),
             "inventory": InventoryItemOut(
-                item_id=inventory.item_id, quantity=inventory.quantity
+                item_id=inventory.item_id, code=item.code, quantity=inventory.quantity
             ).model_dump(mode="json", by_alias=True),
             "effect": {"type": item.type.value, **item.effects},
         }
