@@ -505,4 +505,12 @@
 
     <string name="canal_recordatorios_nombre">Recordatorios</string>
     <string name="canal_recordatorios_descripcion">Avisos de estudio, tareas y racha.</string>
+    <string name="editar_evento">Editar evento</string>
+    <string name="evento_actualizado">Evento actualizado</string>
+    <string name="evento_eliminado">Evento eliminado</string>
+    <string name="no_se_pudo_actualizar_evento">No se pudo actualizar el evento</string>
+    <string name="no_se_pudo_eliminar_evento">No se pudo eliminar el evento</string>
+    <string name="eliminar_evento_pregunta">¿Eliminar este evento de Google Calendar?</string>
+    <string name="avatares_tienda">Avatares</string>
+    <string name="agregar_tarea">Agregar tarea</string>
 </resources>

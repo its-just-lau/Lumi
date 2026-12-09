@@ -339,7 +339,14 @@ fun TasksScreen(
                     val visibleTasks = state.tasks.applyTaskFilter(selectedFilter, now)
 
                     if (visibleTasks.isEmpty()) {
-                        EmptyTasksCard(filter = selectedFilter, hasTasks = state.tasks.isNotEmpty())
+                        EmptyTasksCard(
+                            filter = selectedFilter,
+                            hasTasks = state.tasks.isNotEmpty(),
+                            onAddTask = {
+                                taskViewModel.resetOperationState()
+                                creating = true
+                            }
+                        )
                     } else {
                         LazyColumn(
                             modifier = Modifier.weight(1f),
@@ -371,7 +378,8 @@ fun TasksScreen(
 @Composable
 private fun EmptyTasksCard(
     filter: String,
-    hasTasks: Boolean
+    hasTasks: Boolean,
+    onAddTask: () -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -418,6 +426,16 @@ private fun EmptyTasksCard(
                 color = LumiColors.Dark.copy(alpha = 0.7f),
                 textAlign = TextAlign.Center
             )
+
+            // Solo cuando no hay ninguna tarea (no cuando un filtro no encuentra resultados)
+            if (!hasTasks) {
+                Spacer(modifier = Modifier.height(16.dp))
+
+                LumiButton(
+                    text = stringResource(R.string.agregar_tarea),
+                    onClick = onAddTask
+                )
+            }
         }
     }
 }

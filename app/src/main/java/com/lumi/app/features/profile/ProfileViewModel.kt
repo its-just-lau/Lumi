@@ -1,5 +1,6 @@
 package com.lumi.app.features.profile
 
+import com.lumi.app.features.store.avatarCodeFor
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -50,7 +51,8 @@ class ProfileViewModel(
                 _data.value = _data.value.copy(
                     name = user.name,
                     email = user.email,
-                    avatarId = user.avatarId ?: DEFAULT_AVATAR_CODE
+                    avatarId = com.lumi.app.core.storage.AvatarStore.selected
+                        ?: user.avatarId ?: DEFAULT_AVATAR_CODE
                 )
             }
         }
@@ -94,30 +96,32 @@ class ProfileViewModel(
         }
 
         viewModelScope.launch {
+            val itemsById = storeRepository.getItems()
+                .getOrElse { emptyList() }
+                .associateBy { it.id }
             val codes = storeRepository.getInventory()
                 .getOrElse { emptyList() }
                 .filter { it.quantity > 0 }
-                .mapNotNull { it.code }
-                .filter { it.startsWith("avatar_") }
+                .mapNotNull { owned ->
+                    owned.code?.takeIf { it.startsWith("avatar_") }
+                        ?: com.lumi.app.features.store.avatarCodeForId(owned.itemId)
+                        ?: itemsById[owned.itemId]?.let { avatarCodeFor(it) }
+                }
                 .toSet() + "avatar_default"
             _data.value = _data.value.copy(ownedAvatarCodes = codes)
         }
     }
 
     fun setAvatar(code: String) {
+        // Se guarda en el dispositivo y se refleja al instante en Inicio y Perfil
+        com.lumi.app.core.storage.AvatarStore.set(code)
+        _data.value = _data.value.copy(avatarId = code)
+        // Además se intenta guardar en el servidor
         viewModelScope.launch {
-            userRepository.getProfileWithEtag().getOrNull()?.let { current ->
-                current.etag?.let { etag ->
-                    userRepository.updateProfile(etag, null, avatarId = code)
-                        .onSuccess { updated ->
-                            _data.value = _data.value.copy(
-                                avatarId = updated.profile.avatarId ?: DEFAULT_AVATAR_CODE
-                            )
-                        }
-                }
+            userRepository.getProfileWithEtag().getOrNull()?.etag?.let { etag ->
+                userRepository.updateProfile(etag, null, avatarId = code)
             }
         }
-
     }
 }
 

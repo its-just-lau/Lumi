@@ -38,13 +38,25 @@ fun EventDialog(
     date: LocalDate,
     saving: Boolean,
     onDismiss: () -> Unit,
-    onSave: (title: String, description: String, allDay: Boolean, start: LocalTime, end: LocalTime) -> Unit
+    onSave: (title: String, description: String, allDay: Boolean, start: LocalTime, end: LocalTime) -> Unit,
+    initial: CalendarEvent? = null,
+    onDelete: (() -> Unit)? = null
 ) {
-    var title by remember { mutableStateOf("") }
-    var description by remember { mutableStateOf("") }
-    var allDay by remember { mutableStateOf(false) }
-    var start by remember { mutableStateOf(LocalTime.of(9, 0)) }
-    var end by remember { mutableStateOf(LocalTime.of(10, 0)) }
+    fun parseTime(text: String?): LocalTime? =
+        try { text?.let { LocalTime.parse(it) } } catch (e: Exception) { null }
+
+    var title by remember(initial?.id) { mutableStateOf(initial?.title ?: "") }
+    var description by remember(initial?.id) { mutableStateOf(initial?.description ?: "") }
+    var allDay by remember(initial?.id) { mutableStateOf(initial != null && initial.time == null) }
+    var start by remember(initial?.id) { mutableStateOf(parseTime(initial?.time) ?: LocalTime.of(9, 0)) }
+    var end by remember(initial?.id) {
+        mutableStateOf(
+            parseTime(initial?.endTime)
+                ?: parseTime(initial?.time)?.plusHours(1)
+                ?: LocalTime.of(10, 0)
+        )
+    }
+    var confirmDelete by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var timePickerTarget by remember { mutableStateOf<EventTimeTarget?>(null) }
 
@@ -57,7 +69,7 @@ fun EventDialog(
         containerColor = LumiColors.White,
         title = {
             Text(
-                text = stringResource(R.string.nuevo_evento),
+                text = stringResource(if (initial == null) R.string.nuevo_evento else R.string.editar_evento),
                 color = LumiColors.Dark,
                 fontWeight = FontWeight.Bold
             )
@@ -170,11 +182,56 @@ fun EventDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !saving) {
-                Text(stringResource(R.string.cancelar), color = LumiColors.Dark)
+            Row {
+                if (initial != null && onDelete != null) {
+                    TextButton(onClick = { confirmDelete = true }, enabled = !saving) {
+                        Text(
+                            stringResource(R.string.eliminar),
+                            color = androidx.compose.ui.graphics.Color(0xFFD32F2F)
+                        )
+                    }
+                }
+                TextButton(onClick = onDismiss, enabled = !saving) {
+                    Text(stringResource(R.string.cancelar), color = LumiColors.Dark)
+                }
             }
         }
     )
+
+    if (confirmDelete && onDelete != null) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            containerColor = LumiColors.White,
+            title = {
+                Text(
+                    text = stringResource(R.string.eliminar_evento_pregunta),
+                    color = LumiColors.Dark,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = { Text(text = initial?.title.orEmpty(), color = LumiColors.Dark) },
+            confirmButton = {
+                TextButton(
+                    enabled = !saving,
+                    onClick = {
+                        confirmDelete = false
+                        onDelete()
+                    }
+                ) {
+                    Text(
+                        stringResource(R.string.eliminar),
+                        color = androidx.compose.ui.graphics.Color(0xFFD32F2F),
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }) {
+                    Text(stringResource(R.string.cancelar), color = LumiColors.Dark)
+                }
+            }
+        )
+    }
 
     when (timePickerTarget) {
         EventTimeTarget.START -> LumiTimePickerDialog(

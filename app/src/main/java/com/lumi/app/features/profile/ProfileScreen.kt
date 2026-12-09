@@ -56,18 +56,6 @@ private data class ProfileAvatar(
     @androidx.annotation.StringRes val label: Int
 )
 
-private val PROFILE_SHEET_POSITIONS = mapOf(
-    "avatar_fiesta" to (0 to 0),
-    "avatar_lentes_sol" to (1 to 0),
-    "avatar_audifonos" to (2 to 0),
-    "avatar_gorro" to (0 to 1),
-    "avatar_detective" to (1 to 1),
-    "avatar_gorra" to (2 to 1),
-    "avatar_mono" to (0 to 2),
-    "avatar_pirata" to (1 to 2),
-    "avatar_lentes_redondos" to (2 to 2)
-)
-
 @Composable
 fun ProfileScreen(
     onNavigate: (String) -> Unit
@@ -170,7 +158,7 @@ fun ProfileScreen(
                                 .clickable { showAvatarPicker = true },
                             contentAlignment = Alignment.Center
                         ) {
-                            AvatarImage(selectedAvatar, context, 64.dp, 55.sp)
+                            AvatarImage(selectedAvatar, context, 104.dp, 55.sp)
                         }
 
                         // La insignia va fuera del cÃ­rculo recortado para que no se corte
@@ -497,25 +485,6 @@ private fun AvatarImage(
     imageSize: Dp,
     emojiSize: TextUnit
 ) {
-    PROFILE_SHEET_POSITIONS[avatar.code]?.let { (column, row) ->
-        val sheet = remember(context) {
-            BitmapFactory.decodeResource(
-                context.resources,
-                R.drawable.lumi_perfiles
-            ).asImageBitmap()
-        }
-        Canvas(modifier = Modifier.size(imageSize)) {
-            val cellSize = sheet.width / 3
-            drawImage(
-                image = sheet,
-                srcOffset = IntOffset(column * cellSize, row * cellSize),
-                srcSize = IntSize(cellSize, cellSize),
-                dstSize = IntSize(size.width.toInt(), size.height.toInt())
-            )
-        }
-        return
-    }
-
     val resourceId = remember(avatar.code) {
         context.resources.getIdentifier(avatar.code, "drawable", context.packageName)
     }

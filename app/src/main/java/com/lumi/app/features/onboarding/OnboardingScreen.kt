@@ -1,7 +1,6 @@
 
 package com.lumi.app.features.onboarding
 
-import com.lumi.app.core.components.LumiEmoji
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -39,29 +38,29 @@ private val goals: List<String> get() = listOf(
 private data class TourContent(
     val title: String,
     val description: String,
-    val emoji: String
+    @androidx.annotation.RawRes val animationRes: Int
 )
 
 private val tourPages: List<TourContent> get() = listOf(
     TourContent(
         AppText.get(R.string.aprender),
         AppText.get(R.string.encuentra_materiales_explicaciones_tarjetas_y),
-        "📚"
+        R.raw.lumi_cargando
     ),
     TourContent(
         AppText.get(R.string.organizar),
         AppText.get(R.string.administra_tus_materias_actividades_horarios),
-        "🗓️"
+        R.raw.lumi_reposo
     ),
     TourContent(
         AppText.get(R.string.estudiar),
         AppText.get(R.string.utiliza_sesiones_de_estudio_y),
-        "⏱️"
+        R.raw.lumi_estudiando
     ),
     TourContent(
         AppText.get(R.string.progresar),
         AppText.get(R.string.consigue_experiencia_manten_tu_racha),
-        "⭐"
+        R.raw.lumi_logro
     )
 )
 
@@ -237,6 +236,7 @@ fun OnboardingScreen(
         val hasAnimation = currentStep == OnboardingStep.WELCOME ||
                 currentStep == OnboardingStep.GOALS ||
                 currentStep == OnboardingStep.DAILY_GOAL ||
+                currentStep == OnboardingStep.TOUR ||
                 currentStep == OnboardingStep.COMPLETE
 
         MascotPlaceholder(
@@ -249,6 +249,7 @@ fun OnboardingScreen(
             animationRes = when (currentStep) {
                 OnboardingStep.WELCOME -> R.raw.lumi_saludo
                 OnboardingStep.GOALS, OnboardingStep.DAILY_GOAL -> R.raw.lumi_pensando
+                OnboardingStep.TOUR -> tourPage.animationRes
                 OnboardingStep.COMPLETE -> R.raw.lumi_todo_listo
                 else -> null
             },
@@ -459,10 +460,6 @@ fun OnboardingScreen(
                 )
 
                 Spacer(modifier = Modifier.height(20.dp))
-
-                LumiEmoji(tourPage.emoji, size = 60.dp)
-
-                Spacer(modifier = Modifier.height(12.dp))
 
                 Text(
                     text = tourPage.description,
