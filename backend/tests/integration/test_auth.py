@@ -407,10 +407,11 @@ def test_recuperacion_envia_el_codigo_por_correo(
     email = _email()
     _register(client, email=email)
 
+    # Código distinto al de otras pruebas: `token_hash` es único en la base.
     enviados: list[object] = []
     monkeypatch.setenv("BREVO_API_KEY", "llave-de-prueba")
     get_settings.cache_clear()
-    monkeypatch.setattr("app.modules.auth.services.new_reset_code", lambda: "ABCD2345")
+    monkeypatch.setattr("app.modules.auth.services.new_reset_code", lambda: "WXYZ6789")
     monkeypatch.setattr("app.modules.auth.services.send_mail", enviados.append)
 
     assert client.post("/api/v1/auth/password/forgot", json={"email": email}).status_code == 202
@@ -419,12 +420,12 @@ def test_recuperacion_envia_el_codigo_por_correo(
     assert len(enviados) == 1
     correo = enviados[0]
     assert correo.to == email  # type: ignore[attr-defined]
-    assert "ABCD-2345" in correo.text  # type: ignore[attr-defined]
+    assert "WXYZ-6789" in correo.text  # type: ignore[attr-defined]
 
     # El usuario puede escribirlo en minúsculas y con guion.
     reset = client.post(
         "/api/v1/auth/password/reset",
-        json={"token": "abcd-2345", "newPassword": NEW_PASSWORD},
+        json={"token": "wxyz-6789", "newPassword": NEW_PASSWORD},
     )
     assert reset.status_code == 204
 

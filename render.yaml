@@ -38,3 +38,5 @@ services:
         value: https://lumi-api-e9hw.onrender.com
       - key: DATABASE_URL
         sync: false
+      - key: BREVO_API_KEY
+        sync: false
