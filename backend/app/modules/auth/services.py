@@ -253,9 +253,7 @@ class AuthService:
     def reset_password(self, payload: ResetPasswordRequest) -> None:
         """Cambia la contraseña, invalida el token y cierra todas las sesiones."""
         now = datetime.now(UTC)
-        record = self.password_resets.get_by_hash(
-            hash_token(normalize_reset_code(payload.token))
-        )
+        record = self.password_resets.get_by_hash(hash_token(normalize_reset_code(payload.token)))
         if record is None or record.used_at is not None or record.expires_at <= now:
             raise ApiError(422, "VALIDATION_ERROR", details=_RESET_VALIDATION_DETAILS)
 
