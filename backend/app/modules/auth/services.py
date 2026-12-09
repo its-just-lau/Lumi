@@ -234,7 +234,10 @@ class AuthService:
                 )
             except MailError:
                 # La respuesta sigue siendo 202 para no revelar si el correo existe.
-                LOGGER.exception("No se pudo enviar el correo de recuperación (usuario %s)", user.id)
+                LOGGER.exception(
+                    "No se pudo enviar el correo de recuperación (usuario %s)",
+                    user.id,
+                )
         elif settings.app_env == "production":
             LOGGER.warning(
                 "Solicitud de restablecimiento para el usuario %s: falta BREVO_API_KEY, "
