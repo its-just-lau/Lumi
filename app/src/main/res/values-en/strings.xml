@@ -505,4 +505,12 @@
 
     <string name="canal_recordatorios_nombre">Reminders</string>
     <string name="canal_recordatorios_descripcion">Study, task and streak alerts.</string>
+    <string name="editar_evento">Edit event</string>
+    <string name="evento_actualizado">Event updated</string>
+    <string name="evento_eliminado">Event deleted</string>
+    <string name="no_se_pudo_actualizar_evento">Couldn\'t update the event</string>
+    <string name="no_se_pudo_eliminar_evento">Couldn\'t delete the event</string>
+    <string name="eliminar_evento_pregunta">Delete this event from Google Calendar?</string>
+    <string name="avatares_tienda">Avatars</string>
+    <string name="agregar_tarea">Add task</string>
 </resources>

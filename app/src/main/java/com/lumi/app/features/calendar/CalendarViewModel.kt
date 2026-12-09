@@ -26,7 +26,9 @@ data class CalendarEvent(
     val title: String,
     val date: LocalDate,
     // "HH:mm" o null si es de todo el día
-    val time: String?
+    val time: String?,
+    val endTime: String? = null,
+    val description: String? = null
 )
 
 class CalendarViewModel(
@@ -117,6 +119,95 @@ class CalendarViewModel(
         }
     }
 
+    fun updateEvent(
+        accessToken: String,
+        eventId: String,
+        title: String,
+        description: String,
+        date: LocalDate,
+        allDay: Boolean,
+        start: LocalTime,
+        end: LocalTime,
+        onDone: () -> Unit
+    ) {
+        if (_saving.value) return
+
+        val input = buildInput(title, description, date, allDay, start, end)
+
+        viewModelScope.launch {
+            _saving.value = true
+
+            repository.updateEvent(accessToken, eventId, input)
+                .onSuccess {
+                    _message.value = AppText.get(R.string.evento_actualizado)
+                    onDone()
+                    loadedMonth?.let { loadMonth(accessToken, it) }
+                }
+                .onFailure {
+                    _message.value = it.toUserMessage(AppText.get(R.string.no_se_pudo_actualizar_evento))
+                }
+
+            _saving.value = false
+        }
+    }
+
+    fun deleteEvent(accessToken: String, eventId: String, onDone: () -> Unit) {
+        if (_saving.value) return
+
+        viewModelScope.launch {
+            _saving.value = true
+
+            repository.deleteEvent(accessToken, eventId)
+                .onSuccess {
+                    _message.value = AppText.get(R.string.evento_eliminado)
+                    onDone()
+                    // Se vuelve a leer de Google: si el evento siguiera ahí, reaparecería
+                    loadedMonth?.let { loadMonth(accessToken, it) }
+                }
+                .onFailure {
+                    val code = (it as? retrofit2.HttpException)?.code()
+                    _message.value = it.toUserMessage(AppText.get(R.string.no_se_pudo_eliminar_evento)) +
+                            (code?.let { c -> " (Google $c)" } ?: "")
+                }
+
+            _saving.value = false
+        }
+    }
+
+    private fun buildInput(
+        title: String,
+        description: String,
+        date: LocalDate,
+        allDay: Boolean,
+        start: LocalTime,
+        end: LocalTime
+    ): GoogleEventInput {
+        val zone = ZoneId.systemDefault()
+        val formatter = DateTimeFormatter.ISO_OFFSET_DATE_TIME
+
+        return GoogleEventInput(
+            summary = title.trim(),
+            description = description.trim().ifBlank { null },
+            start = if (allDay) {
+                GoogleEventTime(date = date.toString())
+            } else {
+                GoogleEventTime(
+                    dateTime = formatter.format(date.atTime(start).atZone(zone)),
+                    timeZone = zone.id
+                )
+            },
+            end = if (allDay) {
+                // En Google, el fin de un evento de todo el día es el día siguiente
+                GoogleEventTime(date = date.plusDays(1).toString())
+            } else {
+                GoogleEventTime(
+                    dateTime = formatter.format(date.atTime(end).atZone(zone)),
+                    timeZone = zone.id
+                )
+            }
+        )
+    }
+
     fun consumeMessage() {
         _message.value = null
     }
@@ -135,14 +226,19 @@ class CalendarViewModel(
                     id = eventId,
                     title = summary ?: AppText.get(R.string.sin_titulo),
                     date = local.toLocalDate(),
-                    time = local.toLocalTime().toString().take(5)
+                    time = local.toLocalTime().toString().take(5),
+                    endTime = end?.dateTime?.let {
+                        OffsetDateTime.parse(it).atZoneSameInstant(zone).toLocalTime().toString().take(5)
+                    },
+                    description = description
                 )
             } else if (startInfo.date != null) {
                 CalendarEvent(
                     id = eventId,
                     title = summary ?: AppText.get(R.string.sin_titulo),
                     date = LocalDate.parse(startInfo.date),
-                    time = null
+                    time = null,
+                    description = description
                 )
             } else {
                 null

@@ -18,6 +18,7 @@ class LumiApp : Application() {
         super.onCreate()
         container = AppContainer(this)
         com.lumi.app.core.i18n.AppText.init(this)
+        com.lumi.app.core.storage.AvatarStore.init(this)
         NotificationChannels.create(this)
 
         // Cubre login, registro, Google y restauración de sesión al abrir.

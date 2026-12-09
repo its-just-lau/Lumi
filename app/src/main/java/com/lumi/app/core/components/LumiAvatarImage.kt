@@ -19,19 +19,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.lumi.app.R
 
-private val PROFILE_SHEET_POSITIONS = mapOf(
-    "avatar_fiesta" to (0 to 0),
-    "avatar_lentes_sol" to (1 to 0),
-    "avatar_audifonos" to (2 to 0),
-    "avatar_gorro" to (0 to 1),
-    "avatar_detective" to (1 to 1),
-    "avatar_gorra" to (2 to 1),
-    "avatar_mono" to (0 to 2),
-    "avatar_pirata" to (1 to 2),
-    "avatar_lentes_redondos" to (2 to 2)
-)
-
-/** Muestra un avatar por código, recortando la hoja de perfiles cuando corresponde. */
+/** Muestra un avatar por código (archivo avatar_<código> en drawable-nodpi). */
 @Composable
 fun LumiAvatarImage(
     code: String,
@@ -42,25 +30,6 @@ fun LumiAvatarImage(
     val imageModifier = modifier
         .size(size)
         .clip(CircleShape)
-
-    PROFILE_SHEET_POSITIONS[code]?.let { (column, row) ->
-        val sheet = remember {
-            BitmapFactory.decodeResource(
-                context.resources,
-                R.drawable.lumi_perfiles
-            ).asImageBitmap()
-        }
-        Canvas(modifier = imageModifier) {
-            val cellSize = sheet.width / 3
-            drawImage(
-                image = sheet,
-                srcOffset = IntOffset(column * cellSize, row * cellSize),
-                srcSize = IntSize(cellSize, cellSize),
-                dstSize = IntSize(this.size.width.toInt(), this.size.height.toInt())
-            )
-        }
-        return
-    }
 
     val resourceId = context.resources
         .getIdentifier(code, "drawable", context.packageName)
