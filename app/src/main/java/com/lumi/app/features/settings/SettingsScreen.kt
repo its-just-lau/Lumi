@@ -140,7 +140,7 @@ fun SettingsScreen(
         Column(modifier = Modifier.padding(start = 4.dp, bottom = 24.dp)) {
             LegalLink(stringResource(R.string.terminos_y_condiciones)) { dialog = SettingsDialog.Terms }
             LegalLink(stringResource(R.string.politica_de_privacidad)) { dialog = SettingsDialog.Privacy }
-            LegalLink("AGRADECIMIENTOS") { dialog = SettingsDialog.Credits }
+            LegalLink(stringResource(R.string.agradecimientos)) { dialog = SettingsDialog.Credits }
         }
     }
 
