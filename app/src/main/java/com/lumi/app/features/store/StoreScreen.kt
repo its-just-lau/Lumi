@@ -11,6 +11,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -52,24 +54,6 @@ private data class StoreOffer(
     val itemId: String? = null,
     // CÃ³digo del avatar cuando la oferta es una imagen recortada de lumi_perfiles
     val avatarCode: String? = null
-)
-
-private data class GemPack(
-    val emoji: String,
-    val amount: String,
-    val price: String
-)
-
-private val PROFILE_SHEET_POSITIONS = mapOf(
-    "avatar_fiesta" to (0 to 0),
-    "avatar_lentes_sol" to (1 to 0),
-    "avatar_audifonos" to (2 to 0),
-    "avatar_gorro" to (0 to 1),
-    "avatar_detective" to (1 to 1),
-    "avatar_gorra" to (2 to 1),
-    "avatar_mono" to (0 to 2),
-    "avatar_pirata" to (1 to 2),
-    "avatar_lentes_redondos" to (2 to 2)
 )
 
 @Composable
@@ -120,9 +104,6 @@ fun StoreScreen(
             onDismiss = { showNoGems = false }
         )
     }
-    var promoCode by remember { mutableStateOf("") }
-    var promoMessage by remember { mutableStateOf<String?>(null) }
-
     val specialOffers = listOf(
         StoreOffer(
             "🌅",
@@ -148,18 +129,15 @@ fun StoreScreen(
             price = item.priceGems,
             status = if (owned > 0) stringResource(R.string.en_inventario, owned) else null,
             itemId = item.id,
-            avatarCode = item.code?.takeIf { it.startsWith("avatar_") }
+            avatarCode = avatarCodeFor(item)
         ) to item
     }
 
     val streakItems = catalogOffers.filter { isStreakItem(it.second) }.map { it.first }
-    val boosters = catalogOffers.filterNot { isStreakItem(it.second) }.map { it.first }
-
-    val gemPacks = listOf(
-        GemPack("lumi:GemsPile", "1,200", "$119.00"),
-        GemPack("lumi:GemsBag", "3,000", "$235.00"),
-        GemPack("lumi:GemsChest", "6,500", "$469.00")
-    )
+    val avatarOffers = catalogOffers.filter { it.first.avatarCode != null }.map { it.first }
+    val boosters = catalogOffers
+        .filterNot { isStreakItem(it.second) || it.first.avatarCode != null }
+        .map { it.first }
 
     Scaffold(
         containerColor = LumiColors.Cream,
@@ -226,22 +204,26 @@ fun StoreScreen(
                 }
             }
 
-            // GEMAS
+            // AVATARES
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                StoreSectionHeading(stringResource(R.string.gemas))
-                gemPacks.forEach { pack ->
-                    val packTitle = stringResource(R.string.gemas_2, pack.amount)
-                    val packDescription = stringResource(R.string.paquete_de_gemas_por_la, pack.amount, pack.price)
-                    GemPackRow(
-                        pack = pack,
-                        onClick = {
-                            selectedOffer = StoreOffer(
-                                emoji = pack.emoji,
-                                title = packTitle,
-                                description = packDescription
+                StoreSectionHeading(stringResource(R.string.avatares_tienda))
+                if (avatarOffers.isEmpty()) EmptyStoreText(store.loaded)
+                avatarOffers.chunked(3).forEach { rowOffers ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        rowOffers.forEach { offer ->
+                            AvatarTile(
+                                offer = offer,
+                                onClick = { selectedOffer = offer },
+                                modifier = Modifier.weight(1f)
                             )
                         }
-                    )
+                        repeat(3 - rowOffers.size) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
                 }
             }
 
@@ -254,75 +236,6 @@ fun StoreScreen(
                         offer = offer,
                         onClick = { selectedOffer = offer }
                     )
-                }
-            }
-
-            // CÃ“DIGO PROMOCIONAL
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                StoreSectionHeading(stringResource(R.string.codigo_promocional))
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = LumiColors.White)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        LumiEmoji("🎟️", size = 42.dp)
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                AppText.get(R.string.ingresa_un_codigo_promocional),
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
-                                color = LumiColors.Dark
-                            )
-                            Text(
-                                AppText.get(R.string.canjea_un_codigo_y_recibe),
-                                fontSize = 11.sp,
-                                color = LumiColors.Dark.copy(alpha = 0.7f)
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            OutlinedTextField(
-                                value = promoCode,
-                                onValueChange = {
-                                    promoCode = it
-                                    promoMessage = null
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                singleLine = true,
-                                placeholder = { Text(stringResource(R.string.codigo_promocional)) },
-                                shape = RoundedCornerShape(12.dp)
-                            )
-                            TextButton(
-                                onClick = {
-                                    promoMessage = if (promoCode.isBlank()) {
-                                        AppText.get(R.string.escribe_un_codigo_para_continuar)
-                                    } else {
-                                        AppText.get(R.string.el_canje_de_codigos_estara)
-                                    }
-                                },
-                                contentPadding = PaddingValues(0.dp)
-                            ) {
-                                Text(
-                                    "CANJEAR",
-                                    color = LumiColors.YellowStrong,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 12.sp
-                                )
-                            }
-                            promoMessage?.let {
-                                Text(
-                                    text = it,
-                                    fontSize = 11.sp,
-                                    color = LumiColors.Dark.copy(alpha = 0.7f)
-                                )
-                            }
-                        }
-                    }
                 }
             }
 
@@ -403,22 +316,16 @@ private fun StoreSectionHeading(
 private fun StoreOfferIcon(offer: StoreOffer, emojiSize: Dp) {
     val context = LocalContext.current
     offer.avatarCode?.let { code ->
-        PROFILE_SHEET_POSITIONS[code]?.let { (column, row) ->
-            val sheet = remember(context) {
-                BitmapFactory.decodeResource(
-                    context.resources,
-                    R.drawable.lumi_perfiles
-                ).asImageBitmap()
-            }
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val cellSize = sheet.width / 3
-                drawImage(
-                    image = sheet,
-                    srcOffset = IntOffset(column * cellSize, row * cellSize),
-                    srcSize = IntSize(cellSize, cellSize),
-                    dstSize = IntSize(size.width.toInt(), size.height.toInt())
-                )
-            }
+        val resourceId = remember(code) {
+            context.resources.getIdentifier(code, "drawable", context.packageName)
+        }
+        if (resourceId != 0) {
+            Image(
+                painter = painterResource(resourceId),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
             return
         }
     }
@@ -470,6 +377,55 @@ private fun SpecialOfferCard(offer: StoreOffer) {
                     color = LumiColors.YellowStrong
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun AvatarTile(
+    offer: StoreOffer,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier.clickable(onClick = onClick),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = LumiColors.White)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(1f)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(LumiColors.Cream),
+                contentAlignment = Alignment.Center
+            ) {
+                StoreOfferIcon(offer, emojiSize = 36.dp)
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                offer.title,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = LumiColors.Dark,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                maxLines = 2,
+                minLines = 2
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                offer.status ?: (offer.price?.let { stringResource(R.string.gemas_2, it) } ?: "DISPONIBLE"),
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                color = LumiColors.YellowStrong,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            )
         }
     }
 }
@@ -527,59 +483,57 @@ private fun StoreItemRow(
     }
 }
 
-@Composable
-private fun GemPackRow(
-    pack: GemPack,
-    onClick: () -> Unit
-) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = LumiColors.White)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(52.dp)
-                    .clip(RoundedCornerShape(13.dp))
-                    .background(LumiColors.Cream),
-                contentAlignment = Alignment.Center
-            ) {
-                LumiEmoji(pack.emoji, size = 34.dp)
-            }
-            Spacer(modifier = Modifier.width(14.dp))
-            Text(
-                text = pack.amount,
-                modifier = Modifier.weight(1f),
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                color = LumiColors.Dark
-            )
-            Text(
-                text = pack.price,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                color = LumiColors.YellowStrong
-            )
-        }
-    }
-}
-
 internal fun isStreakItem(item: StoreItemResponse): Boolean {
     val text = "${item.type.orEmpty()} ${item.name}".lowercase()
     return "streak" in text || "racha" in text || "protector" in text
 }
 
+private val AVATAR_CODES_BY_ID = mapOf(
+    "11111111-1111-4111-8111-000000000100" to "avatar_default",
+    "11111111-1111-4111-8111-000000000101" to "avatar_fiesta",
+    "11111111-1111-4111-8111-000000000102" to "avatar_lentes_sol",
+    "11111111-1111-4111-8111-000000000103" to "avatar_audifonos",
+    "11111111-1111-4111-8111-000000000104" to "avatar_gorro",
+    "11111111-1111-4111-8111-000000000105" to "avatar_detective",
+    "11111111-1111-4111-8111-000000000106" to "avatar_gorra",
+    "11111111-1111-4111-8111-000000000107" to "avatar_mono",
+    "11111111-1111-4111-8111-000000000108" to "avatar_pirata",
+    "11111111-1111-4111-8111-000000000109" to "avatar_lentes_redondos",
+    "11111111-1111-4111-8111-000000000110" to "avatar_primeros_pasos"
+)
+
+private val AVATAR_CODES_BY_NAME = mapOf(
+    "lumi de fiesta" to "avatar_fiesta",
+    "lumi con lentes de sol" to "avatar_lentes_sol",
+    "lumi con audifonos" to "avatar_audifonos",
+    "lumi con gorro" to "avatar_gorro",
+    "lumi detective" to "avatar_detective",
+    "lumi con gorra" to "avatar_gorra",
+    "lumi con moño" to "avatar_mono",
+    "lumi con mono" to "avatar_mono",
+    "lumi pirata" to "avatar_pirata",
+    "lumi con lentes redondos" to "avatar_lentes_redondos"
+)
+
+// Código de avatar a partir del id del artículo (sirve también para los avatares de regalo,
+// que no salen en el catálogo de la tienda)
+internal fun avatarCodeForId(itemId: String?): String? =
+    itemId?.let { AVATAR_CODES_BY_ID[it.lowercase()] }
+
+// Código del avatar: por código del servidor o, si no viene, por el nombre del artículo
+internal fun avatarCodeFor(item: StoreItemResponse): String? {
+    item.code?.takeIf { it.startsWith("avatar_") }?.let { return it }
+    AVATAR_CODES_BY_ID[item.id.lowercase()]?.let { return it }
+    val name = java.text.Normalizer.normalize(item.name.lowercase().trim(), java.text.Normalizer.Form.NFD)
+        .replace("\\p{Mn}+".toRegex(), "")
+        .replace("ñ", "n")
+    val byName = AVATAR_CODES_BY_NAME[name] ?: AVATAR_CODES_BY_NAME[item.name.lowercase().trim()]
+    return byName
+}
+
 private fun storeEmoji(item: StoreItemResponse): String {
-    if (item.code?.startsWith("avatar_") == true) {
-        return when (item.code) {
+    if (avatarCodeFor(item) != null) {
+        return when (avatarCodeFor(item)) {
             "avatar_fiesta" -> "🎉"
             "avatar_lentes_sol" -> "😎"
             "avatar_audifonos" -> "🎧"

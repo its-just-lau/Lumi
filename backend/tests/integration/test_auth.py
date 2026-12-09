@@ -168,9 +168,9 @@ def test_recuperacion_de_contrasena(
     email = _email()
     _register(client, email=email)
 
-    token = "token-de-prueba-para-reset"
+    token = "ABCD2345"
     monkeypatch.setattr(
-        "app.modules.auth.services.new_refresh_token",
+        "app.modules.auth.services.new_reset_code",
         lambda: token,
     )
 
@@ -396,3 +396,56 @@ def test_google_invalido_devuelve_unauthorized(
     assert response.status_code == 401
     assert response.json()["code"] == "UNAUTHORIZED"
     assert response.json()["details"]["reason"] == "invalid_google_token"
+
+
+def test_recuperacion_envia_el_codigo_por_correo(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.core.config import get_settings
+
+    email = _email()
+    _register(client, email=email)
+
+    # Código distinto al de otras pruebas: `token_hash` es único en la base.
+    enviados: list[object] = []
+    monkeypatch.setenv("BREVO_API_KEY", "llave-de-prueba")
+    get_settings.cache_clear()
+    monkeypatch.setattr("app.modules.auth.services.new_reset_code", lambda: "WXYZ6789")
+    monkeypatch.setattr("app.modules.auth.services.send_mail", enviados.append)
+
+    assert client.post("/api/v1/auth/password/forgot", json={"email": email}).status_code == 202
+    get_settings.cache_clear()
+
+    assert len(enviados) == 1
+    correo = enviados[0]
+    assert correo.to == email  # type: ignore[attr-defined]
+    assert "WXYZ-6789" in correo.text  # type: ignore[attr-defined]
+
+    # El usuario puede escribirlo en minúsculas y con guion.
+    reset = client.post(
+        "/api/v1/auth/password/reset",
+        json={"token": "wxyz-6789", "newPassword": NEW_PASSWORD},
+    )
+    assert reset.status_code == 204
+
+
+def test_recuperacion_no_falla_si_brevo_no_responde(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.core.config import get_settings
+    from app.integrations.mailer import MailError
+
+    email = _email()
+    _register(client, email=email)
+
+    def falla(_mail: object) -> None:
+        raise MailError("Brevo caído")
+
+    monkeypatch.setenv("BREVO_API_KEY", "llave-de-prueba")
+    get_settings.cache_clear()
+    monkeypatch.setattr("app.modules.auth.services.send_mail", falla)
+
+    assert client.post("/api/v1/auth/password/forgot", json={"email": email}).status_code == 202
+    get_settings.cache_clear()

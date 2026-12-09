@@ -582,7 +582,7 @@ Los controladores llaman a servicios, los servicios a repositorios y los reposit
 - **Perfil:** `PUT /users/me` exige `If-Match` y responde `409 VERSION_CONFLICT` si la versión cambió desde la lectura.
 - **Preferencias:** `PUT /users/me/preferences` no lleva `If-Match` (así lo define el contrato v1.5.0). Los campos omitidos conservan su valor actual.
 - **Eliminación:** `DELETE /users/me` responde `202`, marca `deleted_at` y revoca las sesiones. El periodo de gracia sigue pendiente de confirmar.
-- **Recuperación de contraseña:** `POST /auth/password/forgot` responde siempre `202` para no revelar si el correo existe. El envío de correo no está implementado: en desarrollo el token de un solo uso (30 minutos) se escribe en el log de `lumi.auth`; en producción solo se registra que falta el servicio de correo. `POST /auth/password/reset` consume el token y cierra todas las sesiones de la cuenta.
+- **Recuperación de contraseña:** `POST /auth/password/forgot` responde siempre `202` para no revelar si el correo existe. Genera un código de 8 caracteres (se muestra como `XXXX-XXXX`, de un solo uso y 30 minutos) y lo envía por correo con la API HTTP de Brevo si `BREVO_API_KEY` está configurada; si el envío falla se registra el error y la respuesta sigue siendo `202`. Sin `BREVO_API_KEY` el correo no se envía: en desarrollo el código se escribe en el log de `lumi.auth` y en producción solo se registra el aviso. `POST /auth/password/reset` acepta el código con o sin guion y en mayúsculas o minúsculas, lo consume y cierra todas las sesiones de la cuenta.
 - **Google:** `POST /auth/google` verifica firma, expiración, emisor, `email_verified` y audiencia con `google-auth`. Si el correo no existe se crea la cuenta con zona horaria `UTC` (Google no la entrega); si existe, se vincula y se conserva la contraseña local.
 - **Códigos de error añadidos:** `INVALID_CREDENTIALS`, `EMAIL_ALREADY_EXISTS`, `TOKEN_EXPIRED` y `REFRESH_TOKEN_INVALID`. El cliente Android ya los reconoce; el contrato los admite porque su lista de códigos es abierta.
 
@@ -702,6 +702,7 @@ El archivo real `backend/.env` está ignorado por Git. Se versiona `.env.example
 | `PASSWORD_RESET_MINUTES` | 3 | Vigencia del token de restablecimiento (30 min). |
 | `GOOGLE_WEB_CLIENT_ID` | 3 | Audiencia esperada en los ID tokens de Google. |
 | `SYNC_RUN_MINUTES`, `SYNC_TOKEN_DAYS`, `CURSOR_HOURS`, `IDEMPOTENCY_HOURS` | 4 | Vigencias de sincronización (30 min / 30 días), cursores (24 h) e idempotencia (24 h). Tienen valores por defecto y no son secretos. |
+| `BREVO_API_KEY` | 3 | Llave de Brevo (solo permiso de *Emails transaccionales*) para enviar el correo de recuperación de contraseña. Sin ella no se envía. `MAIL_FROM` y `MAIL_FROM_NAME` (opcionales) fijan el remitente, que debe estar verificado en Brevo. |
 | `REMINDER_CRON_TOKEN` | 7 | Token compartido con el workflow de recordatorios; sin él el cron interno queda deshabilitado. |
 | `FCM_SERVICE_ACCOUNT_JSON_PATH` | 7 | Ruta del JSON de la cuenta de servicio de Firebase (fuera del repositorio). |
 | `REMINDER_QUIET_FROM_HOUR` | 7 | Obsoleta desde Fase 8; la hora de tareas se configura por usuario mediante `taskReminderTime`. |

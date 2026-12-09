@@ -19,6 +19,7 @@ data class GoogleEventInput(
 data class GoogleEvent(
     val id: String? = null,
     val summary: String? = null,
+    val description: String? = null,
     val start: GoogleEventTime? = null,
     val end: GoogleEventTime? = null
 )

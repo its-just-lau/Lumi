@@ -91,6 +91,21 @@ def new_refresh_token() -> str:
     return secrets.token_urlsafe(REFRESH_TOKEN_BYTES)
 
 
+# Sin 0/O ni 1/I/L para que se pueda leer y escribir sin confusiones.
+_RESET_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+RESET_CODE_LENGTH = 8
+
+
+def new_reset_code() -> str:
+    """Código corto de recuperación (8 caracteres) que el usuario escribe en la app."""
+    return "".join(secrets.choice(_RESET_ALPHABET) for _ in range(RESET_CODE_LENGTH))
+
+
+def normalize_reset_code(code: str) -> str:
+    """Quita espacios y guiones y pasa a mayúsculas: acepta `abcd-2345` o `ABCD 2345`."""
+    return code.replace("-", "").replace(" ", "").strip().upper()
+
+
 def hash_token(token: str) -> str:
     """Hash determinista con el que se busca un token opaco en la base."""
     return hashlib.sha256(token.encode("utf-8")).hexdigest()

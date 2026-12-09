@@ -57,6 +57,7 @@ import java.util.Locale
 import androidx.compose.ui.res.stringResource
 import com.lumi.app.R
 import com.lumi.app.core.i18n.AppText
+import com.lumi.app.features.calendar.CalendarEvent
 
 private data class DashboardTask(
     val id: String,
@@ -80,9 +81,10 @@ fun HomeScreen(
     val userName by produceState("") {
         value = container.userRepository.getProfile().getOrNull()?.name.orEmpty()
     }
-    val userAvatarId by produceState("avatar_default") {
+    val serverAvatarId by produceState("avatar_default") {
         value = container.userRepository.getProfile().getOrNull()?.avatarId ?: "avatar_default"
     }
+    val userAvatarId = com.lumi.app.core.storage.AvatarStore.selected ?: serverAvatarId
 
     val statsViewModel: StatsViewModel = viewModel(
         factory = StatsViewModelFactory(LumiApp.container.progressRepository)
@@ -158,6 +160,7 @@ fun HomeScreen(
     val calendarPrefs = remember { GoogleCalendarPrefs(context) }
     var calendarConnected by remember { mutableStateOf(calendarPrefs.connected) }
     var showEventDialog by remember { mutableStateOf(false) }
+    var editingEvent by remember { mutableStateOf<CalendarEvent?>(null) }
 
     // El token de Google dura 1 hora; se reutiliza mientras siga vigente
     var googleToken by remember { mutableStateOf<String?>(null) }
@@ -556,6 +559,7 @@ fun HomeScreen(
                                     withGoogleToken(interactive = true) {
                                         calendarPrefs.connected = true
                                         calendarConnected = true
+                                        editingEvent = null
                                         showEventDialog = true
                                     }
                                 },
@@ -792,7 +796,15 @@ fun HomeScreen(
                                     fontSize = 10.sp,
                                     color = LumiColors.Dark,
                                     lineHeight = 13.sp,
-                                    modifier = Modifier.padding(vertical = 2.dp)
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            withGoogleToken(interactive = true) {
+                                                editingEvent = event
+                                                showEventDialog = true
+                                            }
+                                        }
+                                        .padding(vertical = 2.dp)
                                 )
                             }
                         }
@@ -805,22 +817,58 @@ fun HomeScreen(
     }
 
     if (showEventDialog) {
+        val editing = editingEvent
         EventDialog(
-            date = selectedDate,
+            date = editing?.date ?: selectedDate,
             saving = calendarSaving,
-            onDismiss = { showEventDialog = false },
+            initial = editing,
+            onDismiss = {
+                showEventDialog = false
+                editingEvent = null
+            },
             onSave = { title, description, allDay, start, end ->
                 withGoogleToken(interactive = true) { token ->
-                    calendarViewModel.createEvent(
-                        accessToken = token,
-                        title = title,
-                        description = description,
-                        date = selectedDate,
-                        allDay = allDay,
-                        start = start,
-                        end = end,
-                        onCreated = { showEventDialog = false }
-                    )
+                    if (editing == null) {
+                        calendarViewModel.createEvent(
+                            accessToken = token,
+                            title = title,
+                            description = description,
+                            date = selectedDate,
+                            allDay = allDay,
+                            start = start,
+                            end = end,
+                            onCreated = { showEventDialog = false }
+                        )
+                    } else {
+                        calendarViewModel.updateEvent(
+                            accessToken = token,
+                            eventId = editing.id,
+                            title = title,
+                            description = description,
+                            date = editing.date,
+                            allDay = allDay,
+                            start = start,
+                            end = end,
+                            onDone = {
+                                showEventDialog = false
+                                editingEvent = null
+                            }
+                        )
+                    }
+                }
+            },
+            onDelete = editing?.let { ev ->
+                {
+                    withGoogleToken(interactive = true) { token ->
+                        calendarViewModel.deleteEvent(
+                            accessToken = token,
+                            eventId = ev.id,
+                            onDone = {
+                                showEventDialog = false
+                                editingEvent = null
+                            }
+                        )
+                    }
                 }
             }
         )
