@@ -18,8 +18,11 @@ from app.core.tokens import (
     decode_access_token,
     hash_token,
     new_refresh_token,
+    new_reset_code,
+    normalize_reset_code,
 )
 from app.integrations.google import GoogleTokenError, verify_google_id_token
+from app.integrations.mailer import MailError, reset_code_mail, send_mail
 from app.modules.auth.entities import AuthProvider, User
 from app.modules.auth.repositories import (
     PasswordResetRepository,
@@ -210,31 +213,46 @@ class AuthService:
 
         settings = get_settings()
         now = datetime.now(UTC)
-        raw_token = new_refresh_token()
+        code = new_reset_code()
         self.password_resets.invalidate_active_for_user(user.id, now)
         self.password_resets.create(
             user_id=user.id,
-            token_hash=hash_token(raw_token),
+            token_hash=hash_token(normalize_reset_code(code)),
             expires_at=now + timedelta(minutes=settings.password_reset_minutes),
         )
         self.session.commit()
 
-        if settings.app_env == "production":
+        if settings.brevo_api_key:
+            try:
+                send_mail(
+                    reset_code_mail(
+                        to=user.email,
+                        name=user.name,
+                        code=code,
+                        minutes=settings.password_reset_minutes,
+                    )
+                )
+            except MailError:
+                # La respuesta sigue siendo 202 para no revelar si el correo existe.
+                LOGGER.exception("No se pudo enviar el correo de recuperación (usuario %s)", user.id)
+        elif settings.app_env == "production":
             LOGGER.warning(
-                "Solicitud de restablecimiento para el usuario %s: el envío de "
-                "correo todavía no está implementado.",
+                "Solicitud de restablecimiento para el usuario %s: falta BREVO_API_KEY, "
+                "no se envió el correo.",
                 user.id,
             )
         else:
             LOGGER.warning(
-                "Token de restablecimiento (provisional, solo desarrollo): %s",
-                raw_token,
+                "Código de restablecimiento (solo desarrollo, sin BREVO_API_KEY): %s",
+                code,
             )
 
     def reset_password(self, payload: ResetPasswordRequest) -> None:
         """Cambia la contraseña, invalida el token y cierra todas las sesiones."""
         now = datetime.now(UTC)
-        record = self.password_resets.get_by_hash(hash_token(payload.token))
+        record = self.password_resets.get_by_hash(
+            hash_token(normalize_reset_code(payload.token))
+        )
         if record is None or record.used_at is not None or record.expires_at <= now:
             raise ApiError(422, "VALIDATION_ERROR", details=_RESET_VALIDATION_DETAILS)
 

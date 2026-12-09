@@ -34,6 +34,12 @@ class Settings(BaseSettings):
     jwt_access_minutes: int = 15
     jwt_refresh_days: int = 30
     password_reset_minutes: int = 30
+    # Correo de recuperación de contraseña con la API HTTP de Brevo (Render gratis
+    # bloquea SMTP). Sin `brevo_api_key` no se envía y el código solo se registra
+    # en los logs fuera de producción.
+    brevo_api_key: str = ""
+    mail_from: str = "lumi.app.soporte.tecnico@gmail.com"
+    mail_from_name: str = "Lumi"
     google_web_client_id: str = ""
 
     # Sincronización e idempotencia (Fase 4). Son valores de operación, no secretos.
